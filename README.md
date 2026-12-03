@@ -86,3 +86,15 @@ sFilter решает это так:
 python -m pip install lupa
 python tests/run.py .
 ```
+
+## Выпуск версии
+
+1. Поднимите `## Version` в `sFilter.toc` и добавьте в начало `CHANGELOG.md` раздел `## <версия>` (по-английски: этот текст станет описанием релиза на GitHub и changelog на CurseForge).
+2. Закоммитьте и отправьте ветку вместе с тегом:
+
+   ```bash
+   git -c tag.gpgsign=false tag v10.3.0
+   git push origin master v10.3.0
+   ```
+
+Тег запускает GitHub Actions (`.github/workflows/release.yml`). Он проверяет, что тег совпадает с версией в TOC и что в `CHANGELOG.md` есть раздел этой версии. Затем пакетировщик BigWigs (`.pkgmeta`) собирает `sFilter-<версия>.zip` без `tests`, загружает его на CurseForge (проект из `## X-Curse-Project-ID`, версии игры из `## Interface`) и создаёт релиз на GitHub с архивом и `release.json`. Ключ CurseForge хранится в секрете репозитория `CF_API_KEY`.

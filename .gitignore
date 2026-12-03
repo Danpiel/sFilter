@@ -1,1 +1,5 @@
 *.DS_Store
+# Packager output and the release notes the workflow writes.
+.release/
+RELEASE-NOTES.md
+github-notes.md

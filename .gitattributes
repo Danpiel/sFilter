@@ -1,2 +1,5 @@
 * text=auto eol=crlf
 *.tga binary
+# Read on Linux by GitHub Actions and the packager.
+.github/** text eol=lf
+.pkgmeta text eol=lf

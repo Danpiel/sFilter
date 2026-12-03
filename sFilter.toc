@@ -8,6 +8,7 @@
 ## IconTexture: Interface\Icons\Spell_Nature_FaerieFire
 ## SavedVariables: sFilterDB, DSFilterDB
 ## OptionalDeps: ElvUI, EllesmereUI
+## X-Curse-Project-ID: 101324
 ## AddonCompartmentFunc: sFilter_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: sFilter_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: sFilter_OnAddonCompartmentLeave

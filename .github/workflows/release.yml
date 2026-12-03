@@ -1,0 +1,66 @@
+# Pushing a version tag (v10.3.0) builds sFilter-10.3.0.zip with the BigWigs packager,
+# uploads it to CurseForge (project 101324, from ## X-Curse-Project-ID in sFilter.toc) and
+# publishes a GitHub release with the zip and release.json. The release notes are the
+# "## 10.3.0" section of CHANGELOG.md.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check the version and take its release notes
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! [[ $version =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME is not v<version>"
+            exit 1
+          fi
+          toc_version=$(tr -d '\r' < sFilter.toc | awk -F': *' '/^## Version:/ { print $2; exit }')
+          if [[ $version != "$toc_version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match ## Version: $toc_version in sFilter.toc"
+            exit 1
+          fi
+          # The section between "## <version>" and the next "## " heading, without leading blank lines.
+          tr -d '\r' < CHANGELOG.md | awk -v v="$version" '
+            /^## / { if (found) exit; found = ($2 == v); next }
+            found && (started || NF) { started = 1; print }
+          ' > RELEASE-NOTES.md
+          if ! grep -q '[^[:space:]]' RELEASE-NOTES.md; then
+            echo "::error::CHANGELOG.md has no notes under \"## $version\""
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Package and upload
+        uses: BigWigsMods/packager@v2
+        with:
+          args: -n "sFilter-${{ steps.version.outputs.version }}:sFilter-${{ steps.version.outputs.version }}"
+          pandoc: false
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
+          GH_API_TOKEN: ${{ github.token }}
+
+      - name: Title the GitHub release like the earlier ones
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          {
+            cat RELEASE-NOTES.md
+            echo
+            echo "**Install:** unpack \`sFilter-$VERSION.zip\` into \`World of Warcraft\\_forever_\\Interface\\AddOns\` (or \`_retail_\`); the folder must be called \`sFilter\`. Also on [CurseForge](https://www.curseforge.com/wow/addons/sfilter)."
+          } > github-notes.md
+          gh release edit "$GITHUB_REF_NAME" --title "$VERSION" --notes-file github-notes.md

@@ -1,0 +1,12 @@
+# BigWigs packager settings, used by .github/workflows/release.yml.
+package-as: sFilter
+
+# Written by the workflow from this version's section of CHANGELOG.md; not in git.
+manual-changelog:
+  filename: RELEASE-NOTES.md
+  markup-type: markdown
+
+ignore:
+  - tests
+  # The packager would ship the generated notes; CHANGELOG.md already has them.
+  - RELEASE-NOTES.md
