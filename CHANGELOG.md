@@ -1,5 +1,17 @@
 # sFilter changelog
 
+## 10.3.0
+
+- **Settings style switch.** A "Style:" menu next to the unlock button, in sFilter's window and on every sFilter tab in EllesmereUI, picks how the settings look:
+  - **EllesmereUI**: sFilter's section inside EllesmereUI's settings panel, as before. The default when EllesmereUI is installed; greyed out without it.
+  - **Flat UI**: sFilter's own window in EllesmereUI's flat look: dark flat panels, thin borders, a sidebar of pages. The default without EllesmereUI and ElvUI.
+  - **Blizzard**: the game's stock buttons, fields and menus in a window with the classic dialog border, gold headers and the game font.
+  - **ElvUI**: ElvUI's skins. Listed only while ElvUI is loaded; the default when ElvUI is loaded without EllesmereUI.
+- The defaults keep the look you had before. The choice is saved for the whole account; a new style takes effect after a UI reload, which sFilter offers right away. If the addon behind a saved style is gone, the default is used.
+- Aura icons keep ElvUI's look whenever ElvUI is loaded, whatever the settings style.
+
+Only existing files changed: `/reload` after updating is enough.
+
 ## 10.2.0
 
 - **Target debuffs: only yours.** The default target debuffs now show only your and your pet's auras for everything your rotation keeps up: damage over time, curses, stings, Hunter's Mark, judgements, Mortal Strike, Thunder Clap, Demoralizing Shout and Roar, Fire Vulnerability, Stormstrike (on retail also Winter's Chill). Other players' auras still show for armor debuffs (Sunder Armor, Expose Armor, Sebacious Poison, Faerie Fire) and for optional ones: stuns and other crowd control, slows, utility poisons.
