@@ -26,9 +26,10 @@ end
 -- counts only when you or your pet cast it. ANY{ ... } marks spells whose auras count from anyone;
 -- it wraps the whole list or a part of it, e.g. { 2818, ANY{ 13218 } }.
 --
--- Target debuffs follow one rule: damage over time, and effects that only help their own caster
--- (Hemorrhage, Mind Spike, Vampiric Embrace, Haunt...), are yours; everything else (armor and
--- curse debuffs, marks, judgements, slows, stuns and other crowd control) counts from anyone.
+-- Target debuffs follow one rule: whatever your rotation keeps on the target (damage over time,
+-- curses, stings, marks, judgements, Mortal Strike, Thunder Clap, Fire Vulnerability...) is
+-- yours. Only armor debuffs (Sunder Armor, Expose Armor, Sebacious Poison, Faerie Fire) and the
+-- optional ones (stuns and other crowd control, slows, utility poisons) count from anyone.
 local function ANY(spells)
 	return { any = spells }
 end
@@ -102,10 +103,10 @@ forever.WARRIOR = {
 	B("buff", 5, { 18499 }),                                    -- Berserker Rage
 	D("debuff", 1, { 772, 6546, 6547, 6548, 11572, 11573, 11574 }), -- Rend
 	D("debuff", 2, ANY{ 7386, 7405, 8380, 11596, 11597 }),      -- Sunder Armor
-	D("debuff", 3, ANY{ 12294, 21551, 21552, 21553, 27580 }),   -- Mortal Strike
-	D("debuff", 4, ANY{ 6343, 8198, 8204, 8205, 11580, 11581, 413589, 461810, 461826, 461827, 461828, 461829, 461830 }), -- Thunder Clap
+	D("debuff", 3, { 12294, 21551, 21552, 21553, 27580 }),      -- Mortal Strike
+	D("debuff", 4, { 6343, 8198, 8204, 8205, 11580, 11581, 413589, 461810, 461826, 461827, 461828, 461829, 461830 }), -- Thunder Clap
 	D("debuff", 4, ANY{ 1715, 7372, 7373, 27584, 1236177, 12323, 23600 }), -- Hamstring, Piercing Howl
-	D("debuff", 5, ANY{ 1160, 6190, 11554, 11555, 11556, 13730, 16244, 19778, 27579 }), -- Demoralizing Shout
+	D("debuff", 5, { 1160, 6190, 11554, 11555, 11556, 13730, 16244, 19778, 27579 }), -- Demoralizing Shout
 	B("proc", 1, { 12880, 427066, 462885 }),                    -- Enrage
 	B("proc", 2, { 413399 }),                                   -- Blood Surge
 	B("proc", 3, { 440114 }),                                   -- Sudden Death
@@ -142,7 +143,7 @@ forever.MAGE = {
 	B("buff", 4, { 400573, 400586, 1300176, 1300177 }),         -- Arcane Blast
 	B("buff", 5, { 12051, 456397 }),                            -- Evocation
 	B("buff", 6, { 428878 }),                                   -- Balefire Bolt
-	D("debuff", 1, ANY{ 22959 }),                               -- Fire Vulnerability
+	D("debuff", 1, { 22959 }),                                  -- Fire Vulnerability
 	D("debuff", 2, { 400613 }),                                 -- Living Bomb
 	D("debuff", 3, { 11366, 12505, 12522, 12523, 12524, 12525, 12526, 17273, 17274, 18809, 20228, 434443, 460858, 460860, 1236173, 1236291, 401502, 1237312, 1237313 }), -- Pyroblast, Frostfire Bolt
 	D("debuff", 4, ANY{ 122, 865, 6131, 9915, 10230, 12494, 428739 }), -- Frost Nova, Frostbite, Deep Freeze
@@ -164,7 +165,7 @@ forever.WARLOCK = {
 	D("debuff", 2, { 980, 1014, 6217, 11711, 11712, 11713, 603 }), -- Bane of Agony, Bane of Doom
 	D("debuff", 3, { 348, 707, 1094, 2941, 11665, 11667, 11668, 25309, 426320, 426325, 1228049 }), -- Immolate, Shadowflame
 	D("debuff", 4, { 18265, 18879, 18880, 18881, 427717, 427719, 1242971, 1242972, 403501, 1293693, 1293694 }), -- Siphon Life, Unstable Affliction, Haunt
-	D("debuff", 5, ANY{ 440892, 1311676, 1311677, 1311680, 704, 7658, 7659, 11717, 1225841, 702, 1108, 6205, 7646, 11707, 11708, 1714, 11719 }), -- Curse of the Elements, Curse of Recklessness, Curse of Weakness, Curse of Tongues
+	D("debuff", 5, { 440892, 1311676, 1311677, 1311680, 704, 7658, 7659, 11717, 1225841, 702, 1108, 6205, 7646, 11707, 11708, 1714, 11719 }), -- Curse of the Elements, Curse of Recklessness, Curse of Weakness, Curse of Tongues
 	D("debuff", 6, ANY{ 5782, 6213, 6215, 710, 18647, 457569, 465352 }), -- Fear, Banish
 	B("proc", 1, { 17941 }),                                    -- Shadow Trance
 	B("proc", 2, { 440873 }),                                   -- Decimation
@@ -178,9 +179,9 @@ forever.HUNTER = {
 	P("def", 3, { 136, 3111, 3661, 3662, 13542, 13543, 13544 }), -- Mend Pet
 	B("buff", 1, { 3045 }),                                     -- Rapid Fire
 	P("buff", 2, { 19574 }),                                    -- Bestial Wrath
-	D("debuff", 1, ANY{ 1130, 14323, 14324, 14325, 1213268 }), -- Hunter's Mark
+	D("debuff", 1, { 1130, 14323, 14324, 14325, 1213268 }),    -- Hunter's Mark
 	D("debuff", 2, { 1978, 13549, 13550, 13551, 13552, 13553, 13554, 13555, 25295, 425728, 425729, 425730, 425732, 425733, 425734, 425735, 425736, 425737, 1232979, 1232980, 1232981, 1232982 }), -- Serpent Sting
-	D("debuff", 3, ANY{ 3043, 3034, 14279, 14280 }),            -- Scorpid Sting, Viper Sting
+	D("debuff", 3, { 3043, 3034, 14279, 14280 }),               -- Scorpid Sting, Viper Sting
 	D("debuff", 4, { 458436, 458481, 458482, 24118, 24119, 24120, 414644, 1235826, 1235827, 1299332 }), -- Wyvern Strike, Lacerate
 	D("debuff", 5, ANY{ 2974, 14267, 14268, 27633, 1310180, 5116, 19503, 23601 }), -- Wing Clip, Concussive Shot, Scatter Shot
 	D("debuff", 6, { ANY{ 3355, 14308, 14309 }, 13797, 14298, 14299, 14300, 14301, 13812, 14314, 14315 }), -- anyone's: Freezing Trap Effect; Immolation Trap Effect, Explosive Trap Effect
@@ -220,7 +221,7 @@ forever.DRUID = {
 	D("debuff", 3, ANY{ 770, 778, 9749, 9907, 13424, 13752 }), -- Faerie Fire
 	D("debuff", 4, { 1822, 1823, 1824, 9904, 24331, 24332, 27556, 27638, 9007, 9824, 9826, 24118, 24119, 24120, 414644, 1235826, 1235827, 1299332 }), -- Rake, Pounce Bleed, Lacerate
 	D("debuff", 5, { 1079, 9492, 9493, 9752, 9894, 9896 }),     -- Rip
-	D("debuff", 6, ANY{ 99, 1735, 9490, 9747, 9898, 339, 1062, 5195, 5196, 9852, 9853, 19970, 19971, 19972, 19973, 19974, 19975, 2637, 18657, 18658, 5211, 6798, 8983 }), -- Demoralizing Roar, Entangling Roots, Hibernate, Bash
+	D("debuff", 6, { 99, 1735, 9490, 9747, 9898, ANY{ 339, 1062, 5195, 5196, 9852, 9853, 19970, 19971, 19972, 19973, 19974, 19975, 2637, 18657, 18658, 5211, 6798, 8983 } }), -- Demoralizing Roar; anyone's: Entangling Roots, Hibernate, Bash
 	B("proc", 1, { 16870 }),                                    -- Clearcasting
 	B("proc", 2, { 17116 }),                                    -- Nature's Swiftness
 	B("proc", 3, { 408255, 414800 }),                           -- Eclipse, Fury of Stormrage
@@ -234,7 +235,7 @@ forever.SHAMAN = {
 	B("buff", 2, { 409324 }),                                   -- Ancestral Guidance
 	D("debuff", 1, { 8050, 8052, 8053, 10447, 10448, 29228 }),  -- Flame Shock
 	D("debuff", 2, ANY{ 8056, 8058, 10472, 10473, 3600 }),      -- Frost Shock, Earthbind
-	D("debuff", 3, ANY{ 17364 }),                               -- Stormstrike
+	D("debuff", 3, { 17364 }),                                  -- Stormstrike
 	B("proc", 1, { 408505 }),                                   -- Maelstrom Weapon
 	B("proc", 3, { 16188, 432041 }),                            -- Nature's Swiftness, Tidal Waves
 }
@@ -254,9 +255,9 @@ forever.PALADIN = {
 	B("buff", 1, { 20166, 20356, 20357, 20165, 20347, 20348, 20349, 20164 }), -- Seal of Wisdom, Seal of Light, Seal of Justice
 	B("buff", 2, { 407788 }),                                   -- Avenging Wrath
 	B("buff", 3, { 20216 }),                                    -- Divine Favor
-	D("debuff", 1, ANY{ 20188, 20300, 20301, 20302, 20303, 21183, 456496 }), -- Judgement of the Crusader
-	D("debuff", 2, ANY{ 20185, 20344, 20345, 20346, 20186, 20354, 20355 }), -- Judgement of Light, Judgement of Wisdom
-	D("debuff", 3, ANY{ 20184 }),                               -- Judgement of Justice
+	D("debuff", 1, { 20188, 20300, 20301, 20302, 20303, 21183, 456496 }), -- Judgement of the Crusader
+	D("debuff", 2, { 20185, 20344, 20345, 20346, 20186, 20354, 20355 }), -- Judgement of Light, Judgement of Wisdom
+	D("debuff", 3, { 20184 }),                                  -- Judgement of Justice
 	D("debuff", 4, ANY{ 853, 5588, 5589, 10308 }),              -- Hammer of Justice
 	D("debuff", 5, { 1280345, 1280346, 1280347, 1280348, 1280349, 1280353 }), -- Consecration (debuff while the target stands in it)
 	B("proc", 1, { 53489 }),                                    -- The Art of War
@@ -344,7 +345,7 @@ retail.HUNTER = {
 	B("buff", 4, { 288613 }),            -- Trueshot
 	B("buff", 5, { 257622 }),            -- Trick Shots
 	B("buff", 6, { 260286 }),            -- Tip of the Spear
-	D("debuff", 1, ANY{ 257284 }),       -- Hunter's Mark
+	D("debuff", 1, { 257284 }),          -- Hunter's Mark
 	D("debuff", 2, { 271788 }),          -- Serpent Sting
 	D("debuff", 3, { 217200 }),          -- Barbed Shot
 	D("debuff", 4, { 212431 }),          -- Explosive Shot
@@ -359,7 +360,7 @@ retail.MAGE = {
 	B("def", 4, { 55342 }),              -- Mirror Image
 	B("buff", 1, { 190319, 12472, 365362 }), -- Combustion, Icy Veins, Arcane Surge
 	B("buff", 2, { 48107 }),             -- Heating Up
-	D("debuff", 1, ANY{ 228358 }),       -- Winter's Chill
+	D("debuff", 1, { 228358 }),          -- Winter's Chill
 	D("debuff", 2, { 210824 }),          -- Touch of the Magi
 	D("debuff", 3, { 217694 }),          -- Living Bomb
 	B("proc", 1, { 48108, 44544, 263725 }), -- Hot Streak, Fingers of Frost, Clearcasting
@@ -476,7 +477,7 @@ retail.WARRIOR = {
 	B("buff", 5, { 260708 }),            -- Sweeping Strikes
 	D("debuff", 1, { 388539 }),          -- Rend
 	D("debuff", 2, { 208086 }),          -- Colossus Smash
-	D("debuff", 3, ANY{ 6343 }),         -- Thunder Clap
+	D("debuff", 3, { 6343 }),            -- Thunder Clap
 	B("proc", 1, { 184362 }),            -- Enrage
 	B("proc", 2, { 52437, 280776 }),     -- Sudden Death
 }

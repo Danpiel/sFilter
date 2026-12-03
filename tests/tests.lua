@@ -130,7 +130,7 @@ end
 local names = {
 	[172] = "Corruption", [6222] = "Corruption", [980] = "Curse of Agony", [348] = "Immolate",
 	[440892] = "Curse of the Elements", [17794] = "Shadow Vulnerability", [17941] = "Shadow Trance",
-	[706] = "Demon Armor", [755] = "Health Funnel", [25311] = "Corruption",
+	[706] = "Demon Armor", [755] = "Health Funnel", [25311] = "Corruption", [5782] = "Fear",
 }
 for id, name in pairs(names) do
 	M.spells[id] = { name = name, harmful = id ~= 17941 and id ~= 706 and id ~= 755 }
@@ -277,6 +277,7 @@ if SCENARIO == "legacy" then
 	M.auras.target = {
 		{ spellId = 6222, name = "Corruption", icon = 136118, applications = 0, duration = 18, expirationTime = 100, isHelpful = false, sourceUnit = "player", isFromPlayerOrPlayerPet = true },
 		{ spellId = 440892, name = "Curse of the Elements", icon = 1, applications = 0, duration = 300, expirationTime = 400, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = false },
+		{ spellId = 5782, name = "Fear", icon = 4, applications = 0, duration = 10, expirationTime = 95, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = false },
 		{ spellId = 348, name = "Immolate", icon = 2, applications = 0, duration = 15, expirationTime = 50, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = false },
 	}
 	M.auras.player = {
@@ -287,35 +288,36 @@ if SCENARIO == "legacy" then
 	M.FireEvent("UNIT_AURA", "raid1")
 	tick()
 
-	local corruption, curses, immolate, trance = findIcon(172), findIcon(440892), findIcon(348), findIcon(17941)
+	local corruption, curses, fear, immolate, trance = findIcon(172), findIcon(440892), findIcon(5782), findIcon(348), findIcon(17941)
 	check(RT[corruption].state.active, "corruption rank 2 matched by name")
 	check(RT[corruption].slot:IsShown(), "corruption slot shown")
 	check(RT[corruption].slot.cooldown.__cd and RT[corruption].slot.cooldown.__cd[1] == 82, "cooldown start set")
-	check(RT[curses].state.active, "curse from another player shown (any source)")
+	check(not RT[curses].state.active, "curse from another player hidden (mine only)")
+	check(RT[fear].state.active, "fear from another player shown (any source)")
 	check(not RT[immolate].state.active, "immolate from another player hidden (mine only)")
 	check(not RT[immolate].slot:IsShown(), "immolate slot hidden")
 	check(RT[trance].state.active and RT[trance].slot.count:GetText() == 3, "proc stack count")
 
 	-- Whose auras count is set per spell ----------------------------------------
-	check(#immolate.anySource == 0 and #curses.anySource == #curses.spells, "presets: damage spell yours, curse anyone's")
+	check(#immolate.anySource == 0 and #curses.anySource == 0 and #fear.anySource == #fear.spells, "presets: damage spell and curse yours, crowd control anyone's")
 	immolate.anySource = { 348 }
 	ns:RefreshAll()
 	check(RT[immolate].state.active, "immolate from another player shown once switched to anyone's")
 	immolate.anySource = {}
 	ns:RefreshAll()
 	check(not RT[immolate].state.active, "and hidden again when switched back to yours")
-	local curseSources = curses.anySource
-	curses.anySource = {}
+	local fearSources = fear.anySource
+	fear.anySource = {}
 	ns:RefreshAll()
-	check(not RT[curses].state.active, "curse from another player hidden when switched to yours")
-	curses.anySource = curseSources
+	check(not RT[fear].state.active, "fear from another player hidden when switched to yours")
+	fear.anySource = fearSources
 	-- Ranks follow their spell by name: switching one Corruption ID covers every rank.
 	corruption.anySource = { 25311 }
 	ns:RefreshAll()
 	check(RT[corruption].anyIds[172] and RT[corruption].anyIds[6222] and not RT[corruption].anyIds[6223], "ranks share the source through the spell name")
 	corruption.anySource = {}
 	ns:RefreshAll()
-	check(RT[corruption].state.active and RT[curses].state.active, "sources restored")
+	check(RT[corruption].state.active and RT[fear].state.active, "sources restored")
 
 	-- Restricted (secret) mode ------------------------------------------------
 	M.secret = true
@@ -418,7 +420,7 @@ if SCENARIO == "forever" or SCENARIO == "elvui" then
 	-- In-combat display through Blizzard's aura container --------------------
 	local N = ns.Native
 	check(N.available, "aura container available")
-	local corruption, curses, immolate, trance, agony = findIcon(172), findIcon(440892), findIcon(348), findIcon(17941), findIcon(980)
+	local corruption, curses, fear, immolate, trance, agony = findIcon(172), findIcon(440892), findIcon(5782), findIcon(348), findIcon(17941), findIcon(980)
 	check(RT[corruption].source == "native" and RT[trance].source == "native", "eligible icons use the aura container")
 	check(ns.Tracker:CombatStatus(corruption) == "native", "status native")
 	check(RT[agony].source == "native" and viewer.__items[1].__points[1] == nil, "CDM leaves icons the container shows")
@@ -429,11 +431,13 @@ if SCENARIO == "forever" or SCENARIO == "elvui" then
 	local slot = slotOf(button)
 	check(slot and slot.filter == "HARMFUL" and slot.filters.isFromPlayerOrPlayerPet == true, "slot filter and mine flag")
 	check(slot and slot.filters.includeSpellIDs[172] and slot.filters.includeSpellIDs[25311], "spell list has the icon IDs and the known rank")
-	check(slotOf(N.assigned[curses][1]).filters.isFromPlayerOrPlayerPet == nil, "any-source icon has no mine flag")
+	check(slotOf(N.assigned[fear][1]).filters.isFromPlayerOrPlayerPet == nil, "any-source icon has no mine flag")
+	check(slotOf(N.assigned[curses][1]).filters.isFromPlayerOrPlayerPet == true, "curse icon has the mine flag")
 
 	M.auras.target = {
 		{ spellId = 999001, name = "Corruption", icon = 136118, applications = 0, duration = 18, expirationTime = 100, isHelpful = false, sourceUnit = "player", isFromPlayerOrPlayerPet = true },
 		{ spellId = 440892, name = "Curse of the Elements", icon = 1, applications = 0, duration = 300, expirationTime = 400, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = false },
+		{ spellId = 5782, name = "Fear", icon = 4, applications = 0, duration = 10, expirationTime = 95, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = false },
 		{ spellId = 348, name = "Immolate", icon = 2, applications = 0, duration = 15, expirationTime = 50, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = false },
 	}
 	M.auras.player = {
@@ -451,7 +455,8 @@ if SCENARIO == "forever" or SCENARIO == "elvui" then
 	containerFor("player"):UpdateAllAuras()
 	check(button.__shown, "corruption shown by the container")
 	check(not N.assigned[immolate][1].__shown, "immolate from another player not shown (mine only)")
-	check(N.assigned[curses][1].__shown, "curse from another player shown (any source)")
+	check(not N.assigned[curses][1].__shown, "curse from another player not shown (mine only)")
+	check(N.assigned[fear][1].__shown, "fear from another player shown (any source)")
 	check(N.assigned[trance][1].__shown, "proc on the player shown")
 	check(not RT[corruption].state.active and not RT[corruption].slot:IsShown(), "own icon stays hidden under the Blizzard button")
 
@@ -526,13 +531,13 @@ do
 		{ spells = { 20050 } },                -- Vengeance
 		{ spells = { 172, 6222 } },            -- Corruption
 	} }
-	check(ns.Profile.Migrate(old, nil) == 5, "migration returns the new revision")
+	check(ns.Profile.Migrate(old, nil) == 6, "migration returns the new revision")
 	check(#old.icons == 2 and #old.icons[1].spells == 1 and old.icons[1].spells[1] == 400613, "passive part removed, active part kept")
 	check(old.icons[2].spells[1] == 172, "unrelated icons untouched")
 	local again = { icons = { { spells = { 20050 } } } }
 	ns.Profile.Migrate(again, 2)
 	check(#again.icons == 1, "migration runs only for older revisions")
-	check(sFilterDB.revisions[ns:ProfileKey()] == 5, "revision stored for the profile")
+	check(sFilterDB.revisions[ns:ProfileKey()] == 6, "revision stored for the profile")
 	local presetIDs = {}
 	for _, classes in pairs(ns.Defaults.presets) do
 		for _, icons in pairs(classes) do
@@ -559,8 +564,27 @@ do
 	check(#old.icons[2].anySource == 0, "damage over time counts only when yours after the update")
 	check(deepEqual(old.icons[3].anySource, { 999777 }) and #old.icons[4].anySource == 0, "spells added by hand keep their source")
 	local current = { icons = { { spells = { 5782 }, anySource = {} } } }
-	ns.Profile.Migrate(current, 5, "forever", "WARLOCK")
+	ns.Profile.Migrate(current, 6, "forever", "WARLOCK")
 	check(#current.icons[1].anySource == 0, "a switched spell is not reset again later")
+
+	-- Revision 6: rotation debuffs that revision 5 made anyone's become yours.
+	local rev5 = { icons = {
+		{ spells = { 440892, 704 }, anySource = { 440892, 704 } }, -- curses, anyone's in revision 5
+		{ spells = { 5782, 6213 }, anySource = { 5782, 6213 } },   -- Fear
+		{ spells = { 999777 }, anySource = { 999777 } },           -- own spell
+	} }
+	ns.Profile.Migrate(rev5, 5, "forever", "WARLOCK")
+	check(#rev5.icons[1].anySource == 0, "curses count only when yours after revision 6")
+	check(deepEqual(rev5.icons[2].anySource, { 5782, 6213 }) and deepEqual(rev5.icons[3].anySource, { 999777 }), "crowd control and own spells keep anyone's")
+	local function presetAny(class, spellID)
+		for _, icon in ipairs(ns.Defaults.presets.forever[class]) do
+			if tContains(icon.spells, spellID) then return tContains(icon.anySource, spellID) end
+		end
+	end
+	check(presetAny("WARRIOR", 7386) and presetAny("ROGUE", 8647) and presetAny("DRUID", 770) and presetAny("ROGUE", 439471), "armor debuffs count from anyone")
+	check(presetAny("ROGUE", 408) and presetAny("PALADIN", 853) and presetAny("MAGE", 118) and presetAny("DRUID", 339) and presetAny("WARRIOR", 1715), "stuns, crowd control and slows count from anyone")
+	check(presetAny("HUNTER", 1130) == false and presetAny("PALADIN", 20188) == false and presetAny("WARRIOR", 12294) == false and presetAny("MAGE", 22959) == false and presetAny("SHAMAN", 17364) == false, "marks, judgements and other rotation debuffs are yours")
+	check(presetAny("DRUID", 99) == false and presetAny("DRUID", 5211), "Demoralizing Roar is yours next to anyone's Bash in one icon")
 
 	local rogue = ns.Profile.Sanitize({ groups = ns.Defaults.Groups(), icons = ns.Defaults.Icons("forever", "ROGUE") })
 	local poisons

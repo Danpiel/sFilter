@@ -268,7 +268,7 @@ end
 -- Passive auras (talent and rune effects the player cannot react to) that earlier presets
 -- contained. Revision 2 strips them from saved profiles; an icon left without spells goes away,
 -- so a shared icon such as "Ignite, Living Bomb" keeps its active part.
-local PROFILE_REVISION = 5
+local PROFILE_REVISION = 6
 
 local CONSECRATION_DEBUFF = {
 	group = "debuff", track = "aura", unit = "target", filter = "HARMFUL", anySource = {},
@@ -294,9 +294,11 @@ local function ConvertConsecration(profile)
 	end
 end
 
--- Revision 5: whose auras count became a per-spell switch, and the presets now default to
--- "yours" for damage spells and "anyone's" for other debuffs. Every spell of a saved icon that the
--- class preset knows takes the preset's setting; spells you added yourself keep theirs.
+-- Revision 5: whose auras count became a per-spell switch, and the presets defaulted to "yours"
+-- for damage spells and "anyone's" for other debuffs. Revision 6: target debuffs of the rotation
+-- (curses, stings, marks, judgements...) are yours too; only armor debuffs and optional ones
+-- (crowd control, slows) stay anyone's. Each time, every spell of a saved icon that the class
+-- preset knows takes the preset's setting; spells you added yourself keep theirs.
 local function ApplyPresetSources(profile, gameKey, class)
 	local preset = ns.Defaults.presets[gameKey] and ns.Defaults.presets[gameKey][class]
 	local presetAny = {}
@@ -373,7 +375,7 @@ function Profile.Migrate(profile, revision, gameKey, class)
 			end
 		end
 	end
-	if revision < 5 then
+	if revision < 6 then
 		ApplyPresetSources(profile, gameKey, class)
 	end
 	return PROFILE_REVISION
