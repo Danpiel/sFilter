@@ -554,13 +554,13 @@ do
 		{ spells = { 20050 } },                -- Vengeance
 		{ spells = { 172, 6222 } },            -- Corruption
 	} }
-	check(ns.Profile.Migrate(old, nil) == 6, "migration returns the new revision")
+	check(ns.Profile.Migrate(old, nil) == 7, "migration returns the new revision")
 	check(#old.icons == 2 and #old.icons[1].spells == 1 and old.icons[1].spells[1] == 400613, "passive part removed, active part kept")
 	check(old.icons[2].spells[1] == 172, "unrelated icons untouched")
 	local again = { icons = { { spells = { 20050 } } } }
 	ns.Profile.Migrate(again, 2)
 	check(#again.icons == 1, "migration runs only for older revisions")
-	check(sFilterDB.revisions[ns:ProfileKey()] == 6, "revision stored for the profile")
+	check(sFilterDB.revisions[ns:ProfileKey()] == 7, "revision stored for the profile")
 	local presetIDs = {}
 	for _, classes in pairs(ns.Defaults.presets) do
 		for _, icons in pairs(classes) do
@@ -648,6 +648,31 @@ do
 	ns.Profile.Migrate(converted, 3, "forever", "PALADIN")
 	local c = converted.icons[1]
 	check(#converted.icons == 1 and c.track == "aura" and c.unit == "target" and c.filter == "HARMFUL" and tContains(c.spells, 1280345) and c.slot == 5, "Consecration cooldown icon converted to the debuff in place")
+end
+
+-- Lightning Shield added to existing shaman profiles ---------------------------
+do
+	local function shaman()
+		return { groups = { { key = "def" }, { key = "buff" } }, icons = {
+			{ spells = { 16191 }, group = "buff", slot = 1 }, -- Mana Tide
+			{ spells = { 409324 }, group = "buff", slot = 2 }, -- Ancestral Guidance
+		} }
+	end
+	local forever = shaman()
+	ns.Profile.Migrate(forever, 6, "forever", "SHAMAN")
+	local added = forever.icons[3]
+	check(added and added.unit == "player" and added.filter == "HELPFUL" and added.group == "buff" and added.slot == 3 and tContains(added.spells, 324) and tContains(added.spells, 10432) and #added.anySource == 0, "Lightning Shield added to an old Forever shaman profile")
+	ns.Profile.Migrate(forever, 6, "forever", "SHAMAN")
+	check(#forever.icons == 3, "Lightning Shield is not added twice")
+	local retailShaman = shaman()
+	ns.Profile.Migrate(retailShaman, 6, "retail", "SHAMAN")
+	check(retailShaman.icons[3] and retailShaman.icons[3].spells[1] == 192106, "Lightning Shield added to an old retail shaman profile")
+	local current = shaman()
+	ns.Profile.Migrate(current, 7, "forever", "SHAMAN")
+	check(#current.icons == 2, "profiles at revision 7 are left alone")
+	local paladin = { groups = { { key = "buff" } }, icons = {} }
+	ns.Profile.Migrate(paladin, 6, "forever", "PALADIN")
+	check(#paladin.icons == 0, "other classes get no Lightning Shield")
 end
 
 -- Cooldown icons (Consecration-style ground effects) ---------------------------

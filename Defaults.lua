@@ -233,6 +233,7 @@ forever.SHAMAN = {
 	B("buff", 1, ANY{ 16191, 17355, 17360 }),                   -- Mana Tide
 	B("proc", 2, { 415105, 440285, 468526 }),                   -- Power Surge
 	B("buff", 2, { 409324 }),                                   -- Ancestral Guidance
+	B("buff", 3, { 324, 325, 905, 945, 8134, 10431, 10432, 23552 }), -- Lightning Shield
 	D("debuff", 1, { 8050, 8052, 8053, 10447, 10448, 29228 }),  -- Flame Shock
 	D("debuff", 2, ANY{ 8056, 8058, 10472, 10473, 3600 }),      -- Frost Shock, Earthbind
 	D("debuff", 3, { 17364 }),                                  -- Stormstrike
@@ -442,6 +443,7 @@ retail.SHAMAN = {
 	B("buff", 3, { 187878 }),            -- Crash Lightning
 	B("buff", 4, { 260734 }),            -- Master of the Elements
 	B("buff", 5, { 53390 }),             -- Tidal Waves
+	B("buff", 6, { 192106 }),            -- Lightning Shield
 	D("debuff", 1, { 188389 }),          -- Flame Shock
 	D("debuff", 2, { 334168 }),          -- Lashing Flames
 	B("proc", 1, { 77762, 215785 }),     -- Lava Surge, Hot Hand

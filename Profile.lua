@@ -268,16 +268,28 @@ end
 -- Passive auras (talent and rune effects the player cannot react to) that earlier presets
 -- contained. Revision 2 strips them from saved profiles; an icon left without spells goes away,
 -- so a shared icon such as "Ignite, Living Bomb" keeps its active part.
-local PROFILE_REVISION = 6
+local PROFILE_REVISION = 7
 
 local CONSECRATION_DEBUFF = {
 	group = "debuff", track = "aura", unit = "target", filter = "HARMFUL", anySource = {},
 	spells = { 1280345, 1280346, 1280347, 1280348, 1280349, 1280353 },
 }
 
+-- Revision 7: Lightning Shield (every rank, plus the free one from the Ten Storms set bonus).
+local LIGHTNING_SHIELD = {
+	group = "buff", track = "aura", unit = "player", filter = "HELPFUL", anySource = {},
+	spells = { 324, 325, 905, 945, 8134, 10431, 10432, 23552 },
+}
+
+local LIGHTNING_SHIELD_RETAIL = {
+	group = "buff", track = "aura", unit = "player", filter = "HELPFUL", anySource = {},
+	spells = { 192106 },
+}
+
 -- Icons added to the presets after a profile was created (revision -> game -> class -> icon).
 local ADDED_ICONS = {
 	[3] = { forever = { PALADIN = CONSECRATION_DEBUFF } },
+	[7] = { forever = { SHAMAN = LIGHTNING_SHIELD }, retail = { SHAMAN = LIGHTNING_SHIELD_RETAIL } },
 }
 
 -- Revision 4: Consecration was first tracked by its cooldown; it is a debuff on the target
