@@ -3,7 +3,7 @@
 ## Notes: Shows the debuffs on your target and the buffs on you and your pet that matter for your rotation.
 ## Notes-ruRU: Показывает нужные дебаффы на цели и баффы на себе/пете для оптимального урона.
 ## Author: Danpiel (based on sFilter by Nils Ruesch and ALZA)
-## Version: 10.3.0
+## Version: 10.4.0
 ## Category: Combat
 ## IconTexture: Interface\Icons\Spell_Nature_FaerieFire
 ## SavedVariables: sFilterDB, DSFilterDB

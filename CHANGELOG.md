@@ -1,5 +1,11 @@
 # sFilter changelog
 
+## 10.4.0
+
+- **Lightning Shield for shamans.** The shaman buff group has a Lightning Shield icon. On Forever it covers every rank and the free shield from the Ten Storms set bonus; on retail, Lightning Shield. Saved shaman profiles get it once, in the first free buff slot. Only your own shield counts.
+
+Only existing files changed: `/reload` after updating is enough.
+
 ## 10.3.0
 
 - **Settings style switch.** A "Style:" menu next to the unlock button, in sFilter's window and on every sFilter tab in EllesmereUI, picks how the settings look:
