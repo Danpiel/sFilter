@@ -46,7 +46,7 @@ for _, name in ipairs({
 	"SetFrameStrata", "SetClampedToScreen", "SetMovable", "EnableMouse", "RegisterForDrag", "SetTexCoord",
 	"SetDesaturated", "SetColorTexture", "SetAtlas", "SetJustifyH", "SetTextColor", "SetWordWrap",
 	"SetReverse", "SetDrawEdge", "SetHideCountdownNumbers", "SetAutoFocus", "SetNumeric", "HighlightText",
-	"SetFocus", "ClearFocus", "SetSpacing", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor",
+	"SetFocus", "ClearFocus", "SetSpacing", "SetBackdropColor", "SetBackdropBorderColor",
 	"AddLine", "SetOwner", "SetTextInsets", "SetVertexColor", "StartMoving",
 	"StopMovingOrSizing", "SetElementExtent", "SetDrawBling", "SetBlendMode",
 }) do
@@ -180,10 +180,15 @@ function Widget:UnregisterEvent(e)
 	self.__events[e] = nil
 	if M.events[e] then M.events[e][self] = nil end
 end
+function Widget:SetBackdrop(backdrop) self.__backdrop = backdrop end
 -- Menu dropdowns
 function Widget:SetupMenu(gen) self.__menu = gen end
 function Widget:GenerateMenu()
-	if self.__menu then self.__menu(self, M.FakeMenuRoot()) end
+	if self.__menu then
+		self.__menuRoot = M.FakeMenuRoot()
+		self.__menu(self, self.__menuRoot)
+	end
+	return self.__menuRoot
 end
 -- Scrolling edit box
 function Widget:GetEditBox() self.__editBox = self.__editBox or newWidget("EditBox", nil, self); return self.__editBox end
@@ -206,7 +211,11 @@ function M.FakeMenuRoot()
 	function root:CreateDivider() end
 	function root:CreateButton(t, f) table.insert(self.items, { "button", t, f }) end
 	function root:CreateCheckbox(t, isSel, f) isSel(); table.insert(self.items, { "check", t, f }) end
-	function root:CreateRadio(t, isSel, f, v) isSel(v); table.insert(self.items, { "radio", t, f, v }) end
+	function root:CreateRadio(t, isSel, f, v)
+		local item = { "radio", t, f, v, selected = isSel(v), enabled = true }
+		table.insert(self.items, item)
+		return { SetEnabled = function(_, enabled) item.enabled = enabled end }
+	end
 	return root
 end
 
@@ -399,6 +408,7 @@ function M.Install(env)
 	env.StaticPopupDialogs = {}
 	env.StaticPopup_Show = function(which, text, _, data) M.lastPopup = { which = which, text = text, data = data } end
 	env.HideUIPanel = noop
+	env.ReloadUI = function() M.reloads = (M.reloads or 0) + 1 end
 	env.Settings = { RegisterCanvasLayoutCategory = function() return {} end, RegisterAddOnCategory = noop }
 	env.MenuUtil = { CreateContextMenu = function(owner, gen) local root = M.FakeMenuRoot(); gen(owner, root); M.lastMenu = root end }
 	env.CreateScrollBoxListLinearView = function()

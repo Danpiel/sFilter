@@ -168,6 +168,11 @@ local R = {
 	["Fade out, sec"] = "Затухание, сек",
 	["Show while the spell is on cooldown (ground effects)"] = "Показывать, пока идёт кулдаун (эффекты на земле)",
 	["Flash when the timer runs out"] = "Вспышка по окончании таймера",
+	["Style:"] = "Стиль:",
+	["Blizzard"] = "Blizzard",
+	["Flat UI"] = "Flat UI",
+	["(not installed)"] = "(не установлен)",
+	["The %s style applies after the interface reloads. Reload now?"] = "Стиль «%s» включится после перезагрузки интерфейса. Перезагрузить сейчас?",
 }
 
 for key, value in pairs(R) do

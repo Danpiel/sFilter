@@ -1,7 +1,8 @@
 -- Settings window: icons, groups, profile export/import and Cooldown Manager status.
--- Built from stock Blizzard templates; Skin.lua restyles every widget (EllesmereUI's look, or
--- ElvUI's when ElvUI is loaded). With EllesmereUI installed the same pages are shown inside its
--- settings panel instead (Ellesmere.lua); this window then opens only where that panel cannot.
+-- Built from stock Blizzard templates; Skin.lua restyles every widget in the settings style the
+-- player picks (Blizzard, flat, EllesmereUI or ElvUI). In the EllesmereUI style the same pages
+-- are shown inside EllesmereUI's settings panel instead (Ellesmere.lua); this window then opens
+-- only where that panel cannot.
 
 local _, ns = ...
 local L = ns.L
@@ -100,17 +101,20 @@ local function Check(parent, text, onClick)
 	return check
 end
 
--- entries() returns { {text=, value=}, ... }
+-- entries() returns { {text=, value=, disabled=}, ... }
 local function Dropdown(parent, width, entries, isSelected, onSelect)
 	local dropdown = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
 	dropdown:SetWidth(width)
 	dropdown:SetupMenu(function(_, root)
 		for _, entry in ipairs(entries()) do
-			root:CreateRadio(entry.text, function()
+			local radio = root:CreateRadio(entry.text, function()
 				return isSelected(entry.value)
 			end, function()
 				onSelect(entry.value)
 			end, entry.value)
+			if entry.disabled and type(radio) == "table" and radio.SetEnabled then
+				radio:SetEnabled(false)
+			end
 		end
 	end)
 	Skin:Dropdown(dropdown, width)
@@ -306,8 +310,12 @@ function Options:Create()
 		return
 	end
 
+	-- The Blizzard style's dialog border takes room inside the window: everything moves in by pad
+	-- and the window grows by it, so the pages keep their size.
+	local pad = Skin:WindowPadding()
+	self.pad = pad
 	local frame = CreateFrame("Frame", "sFilterOptionsFrame", UIParent, "BackdropTemplate")
-	frame:SetSize(WIDTH, HEIGHT)
+	frame:SetSize(WIDTH + 2 * pad, HEIGHT + 2 * pad)
 	frame:SetPoint("CENTER")
 	frame:SetFrameStrata("HIGH")
 	frame:SetClampedToScreen(true)
@@ -324,16 +332,18 @@ function Options:Create()
 
 	local title = Header(frame, "sFilter")
 	Skin:FontString(title, 16)
-	title:SetPoint("TOPLEFT", 14, -12)
+	title:SetPoint("TOPLEFT", 14 + pad, -12 - pad)
 	local subtitle = Text(frame, "by Danpiel  " .. GREY .. ns.version .. "  " .. (ns.isForever and "World of Warcraft: Forever" or "Retail") .. "|r", 11)
 	subtitle:SetPoint("LEFT", title, "RIGHT", 10, -1)
 
 	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", -2, -2)
+	close:SetPoint("TOPRIGHT", -2 - pad, -2 - pad)
 	Skin:CloseButton(close)
 
 	self.unlockButton = self:CreateUnlockButton(frame)
-	self.unlockButton:SetPoint("TOPRIGHT", -36, -8)
+	self.unlockButton:SetPoint("TOPRIGHT", -36 - pad, -8 - pad)
+	self.styleDropdown = self:CreateStyleDropdown(frame)
+	self.styleDropdown:SetPoint("RIGHT", self.unlockButton, "LEFT", -8, 0)
 
 	-- Navigation: a sidebar of page names, as in EllesmereUI's panel.
 	self.navButtons = {}
@@ -349,14 +359,14 @@ function Options:Create()
 		if previous then
 			button:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -2)
 		else
-			button:SetPoint("TOPLEFT", 1, -HEADER_HEIGHT - 8)
+			button:SetPoint("TOPLEFT", 1 + pad, -HEADER_HEIGHT - 8 - pad)
 		end
 		previous = button
 		self.navButtons[page] = button
 	end
 
 	local classText = self:CreateProfileText(frame)
-	classText:SetPoint("BOTTOMLEFT", 14, 12)
+	classText:SetPoint("BOTTOMLEFT", 14 + pad, 12 + pad)
 	classText:SetWidth(NAV_WIDTH - 14)
 
 	-- Pages.
@@ -384,6 +394,64 @@ function Options:CreateUnlockButton(parent)
 	return button
 end
 
+local STYLE_LABELS = { blizzard = L["Blizzard"], flat = L["Flat UI"], ellesmere = "EllesmereUI", elvui = "ElvUI" }
+
+-- The style the settings will have: the saved choice once it is available, else the current one.
+function Options:ChosenStyle()
+	local chosen = ns.db.settings.optionsStyle
+	if Skin:IsStyleAvailable(chosen) then
+		return chosen
+	end
+	return Skin.style
+end
+
+-- Blizzard, flat and EllesmereUI are always listed (EllesmereUI greyed out when it is not
+-- installed); ElvUI only while ElvUI is loaded.
+local function StyleEntries()
+	local entries = {}
+	for _, style in ipairs(Skin.STYLES) do
+		local available = Skin:IsStyleAvailable(style)
+		if available or style == "ellesmere" then
+			local text = STYLE_LABELS[style]
+			if not available then
+				text = text .. " " .. GREY .. L["(not installed)"] .. "|r"
+			end
+			entries[#entries + 1] = { text = text, value = style, disabled = not available }
+		end
+	end
+	return entries
+end
+
+-- Widgets are styled when they are created and EllesmereUI takes sFilter's section at login, so
+-- a new style applies after a reload; picking the current style again needs none.
+function Options:SetStyle(style)
+	if not Skin:IsStyleAvailable(style) then
+		return
+	end
+	ns.db.settings.optionsStyle = style
+	if style == Skin.style then
+		return
+	end
+	Confirm(string.format(L["The %s style applies after the interface reloads. Reload now?"], STYLE_LABELS[style]), function()
+		ReloadUI()
+	end)
+end
+
+-- Style menu: in this window's header and in every EllesmereUI tab.
+function Options:CreateStyleDropdown(parent)
+	local dropdown = Dropdown(parent, 150, StyleEntries, function(value)
+		return value == Options:ChosenStyle()
+	end, function(value)
+		Options:SetStyle(value)
+	end)
+	dropdown.label = Text(parent, L["Style:"], 11, "GameFontNormalSmall")
+	dropdown.label:SetPoint("RIGHT", dropdown, "LEFT", -6, 0)
+	dropdown.label:SetTextColor(1, 1, 1, 0.55)
+	self.styleDropdowns = self.styleDropdowns or {}
+	table.insert(self.styleDropdowns, dropdown)
+	return dropdown
+end
+
 function Options:CreateProfileText(parent)
 	local text = Text(parent, "", 11, "GameFontNormalSmall")
 	text:SetTextColor(1, 1, 1, 0.55)
@@ -400,8 +468,9 @@ function Options:AttachPage(page, host)
 	end
 	container:ClearAllPoints()
 	if host == self.frame then
-		container:SetPoint("TOPLEFT", NAV_WIDTH + 12, -HEADER_HEIGHT - 8)
-		container:SetPoint("BOTTOMRIGHT", -14, 12)
+		local pad = self.pad or 0
+		container:SetPoint("TOPLEFT", NAV_WIDTH + 12 + pad, -HEADER_HEIGHT - 8 - pad)
+		container:SetPoint("BOTTOMRIGHT", -14 - pad, 12 + pad)
 	else
 		container:SetAllPoints(host)
 	end

@@ -248,6 +248,29 @@ if SCENARIO == "ellesmere" then
 	local height = module.buildPage(ns.L["Cooldown Manager"], M.newWidget("Frame", nil, UIParent), -6)
 	eui.prebuild = false
 	check(type(height) == "number" and ns.Ellesmere.hosts.cdm == nil, "search pre-build pass builds nothing")
+
+	-- Settings style: EllesmereUI by default, flat or Blizzard on request.
+	check(ns.Skin.style == "ellesmere" and ns.Skin.flat, "EllesmereUI style by default when EllesmereUI is installed")
+	local toolbarStyle = groupsHost.style
+	check(toolbarStyle and toolbarStyle.__points[1][2] ~= nil and tContains(O.styleDropdowns, toolbarStyle), "style menu in the EllesmereUI toolbar")
+	local styleItems = {}
+	for _, item in ipairs(toolbarStyle:GenerateMenu().items) do
+		styleItems[item[4]] = item
+	end
+	check(styleItems.ellesmere and styleItems.ellesmere.enabled and styleItems.ellesmere.selected and not styleItems.elvui, "EllesmereUI listed, selected, no ElvUI")
+	styleItems.flat[3]()
+	check(ns.db.settings.optionsStyle == "flat" and M.lastPopup and M.lastPopup.text:find("Flat UI", 1, true), "flat picked, reload offered")
+	ns.Skin:Init()
+	ns.Ellesmere:Init()
+	check(ns.Skin.style == "flat" and not ns.Ellesmere:IsActive(), "flat style keeps sFilter out of EllesmereUI's panel")
+	eui.panel:Hide()
+	O:Show("icons")
+	check(O.frame:IsShown() and O.pages.icons:GetParent() == O.frame and O.embedded == nil, "/sf opens sFilter's own window in the flat style")
+	O.frame:Hide()
+	ns.db.settings.optionsStyle = nil
+	ns.Skin:Init()
+	ns.Ellesmere:Init()
+	check(ns.Skin.style == "ellesmere" and ns.Ellesmere:IsActive(), "back in EllesmereUI's panel")
 	return print(string.format("RESULT %s passed=%d failed=%d", SCENARIO, passed, failed))
 end
 if SCENARIO ~= "retail" then
@@ -890,6 +913,71 @@ if SCENARIO == "elvui" then
 else
 	local slot = RT[ns.profile.icons[1]].slot
 	check(not slot.elvui and slot.gloss:IsShown(), "default icon style with gloss")
+end
+
+-- Settings style: Blizzard / flat / EllesmereUI (/ ElvUI) ---------------------
+do
+	local Skin = ns.Skin
+	local default = SCENARIO == "elvui" and "elvui" or "flat"
+	check(Skin.style == default and ns.db.settings.optionsStyle == nil, "default settings style without EllesmereUI: " .. default)
+	check(O.styleDropdown and O.styleDropdown.label and O.styleDropdown.__points[1][2] == O.unlockButton, "style menu next to the unlock button")
+	local root = O.styleDropdown:GenerateMenu()
+	local values, items = {}, {}
+	for _, item in ipairs(root.items) do
+		values[#values + 1] = item[4]
+		items[item[4]] = item
+	end
+	local listed = SCENARIO == "elvui" and { "blizzard", "flat", "ellesmere", "elvui" } or { "blizzard", "flat", "ellesmere" }
+	check(deepEqual(values, listed), "style menu lists Blizzard, flat and EllesmereUI, ElvUI only when loaded")
+	check(items.blizzard.enabled and items.flat.enabled and not items.ellesmere.enabled, "EllesmereUI greyed out when it is not installed")
+	check(items[default].selected and not items.blizzard.selected, "current style selected")
+
+	M.lastPopup = nil
+	O:SetStyle("ellesmere")
+	check(ns.db.settings.optionsStyle == nil and M.lastPopup == nil, "a style that is not installed cannot be picked")
+	local reloads = M.reloads or 0
+	items.blizzard[3]()
+	check(ns.db.settings.optionsStyle == "blizzard" and M.lastPopup and M.lastPopup.data, "picking a style saves it and offers a reload")
+	M.lastPopup.data()
+	check(M.reloads == reloads + 1, "reload on confirm")
+	check(O:ChosenStyle() == "blizzard" and O.styleDropdown:GenerateMenu().items[1].selected, "menu shows the picked style before the reload")
+
+	-- After the reload: stock Blizzard widgets in a dialog-bordered window, gold headers, game font.
+	Skin:Init()
+	check(Skin.style == "blizzard" and not Skin.flat and Skin:WindowPadding() == 10, "Blizzard style after the reload")
+	local r, g, b = Skin:AccentColor()
+	check(r == 1 and g == 0.82 and b == 0, "gold accent in the Blizzard style")
+	O.frame:Hide()
+	O.frame = nil
+	O:ShowStandalone("icons")
+	check(O.frame.__backdrop and O.frame.__backdrop.edgeFile == "Interface\\DialogFrame\\UI-DialogBox-Border", "dialog border around the window")
+	check(O.frame.__width == 820 and O.pages.icons.__points[1][2] == 150 + 12 + 10 and O.pages.icons.__points[2][2] == -14 - 10, "window grows by the border, pages keep their size")
+	check(not O.unlockButton.sfFlat and not O.navButtons.icons.navMark and O.iconEditor.spells.sfFlat == nil, "Blizzard widgets stay as they are")
+	check(O.iconEditor.title.__font == STANDARD_TEXT_FONT, "game font in the Blizzard style")
+	if SCENARIO == "elvui" then
+		local calls = elv.calls.HandleButton
+		local button = M.newWidget("Button", nil, UIParent)
+		Skin:Button(button)
+		check(elv.calls.HandleButton == calls, "ElvUI leaves the Blizzard style alone")
+		check(RT[ns.profile.icons[1]].slot.elvui, "aura icons keep ElvUI's look in any settings style")
+	end
+	local bar = M.newWidget("Frame", nil, UIParent)
+	Skin:Window(bar, true)
+	check(bar.__backdrop and bar.__backdrop.edgeFile == "Interface\\Tooltips\\UI-Tooltip-Border", "thin border around small windows")
+	M.lastPopup = nil
+	O:SetStyle("blizzard")
+	check(M.lastPopup == nil, "the active style needs no reload")
+
+	ns.db.settings.optionsStyle = "flat"
+	Skin:Init()
+	local button = M.newWidget("Button", nil, UIParent)
+	Skin:Button(button)
+	check(Skin.style == "flat" and button.sfFlat, "flat style on request, also next to ElvUI")
+	ns.db.settings.optionsStyle = "ellesmere"
+	Skin:Init()
+	check(Skin.style == default, "a saved style that is gone falls back to the default")
+	ns.db.settings.optionsStyle = nil
+	Skin:Init()
 end
 
 print(string.format("RESULT %s passed=%d failed=%d", SCENARIO, passed, failed))

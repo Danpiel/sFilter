@@ -1,8 +1,14 @@
--- Look and feel. With ElvUI loaded every widget goes through ElvUI's own skinning API (templates,
--- fonts, icon crop, cooldown text). Otherwise sFilter draws its settings in the style of
--- EllesmereUI: flat warm-dark panels with thin light borders, quiet white text and one accent
--- color. With EllesmereUI installed its accent color and font are used, so sFilter matches it.
--- ElvUI and EllesmereUI calls are wrapped in pcall so an API change there can never break sFilter.
+-- Look and feel. Aura icons take ElvUI's template, font and crop whenever ElvUI is loaded. The
+-- settings (window, unlock bar, movers) follow the settings style the player picks:
+--   blizzard  - stock Blizzard widgets in a dialog-bordered window;
+--   flat      - sFilter's own window in the style of EllesmereUI: flat warm-dark panels with thin
+--               light borders, quiet white text and one accent color;
+--   ellesmere - the flat look, with the settings inside EllesmereUI's panel (Ellesmere.lua);
+--   elvui     - ElvUI's own skinning API.
+-- Without a choice: EllesmereUI when it is installed, else ElvUI when it is loaded, else flat.
+-- With EllesmereUI installed its accent color and font are used by the flat looks, so sFilter
+-- matches it. ElvUI and EllesmereUI calls are wrapped in pcall so an API change there can never
+-- break sFilter. A new style applies after a reload: widgets are styled once, when created.
 
 local _, ns = ...
 
@@ -57,6 +63,27 @@ local GAME_FONT_LOCALES = { ruRU = true, koKR = true, zhCN = true, zhTW = true }
 
 local TEXTURE_GETTERS = { "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }
 
+-- Settings styles in the order the style menu lists them.
+Skin.STYLES = { "blizzard", "flat", "ellesmere", "elvui" }
+
+-- The Blizzard style: the classic dialog border around windows, the tooltip border around inner
+-- panels and small windows, and gold headers.
+local BLIZZARD_WINDOW = {
+	bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+	edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+	tile = true, tileEdge = true, tileSize = 32, edgeSize = 32,
+	insets = { left = 11, right = 12, top = 12, bottom = 11 },
+}
+local BLIZZARD_PANEL = {
+	bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+	edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+	tile = true, tileEdge = true, tileSize = 16, edgeSize = 16,
+	insets = { left = 4, right = 4, top = 4, bottom = 4 },
+}
+local BLIZZARD_GOLD = { 1, 0.82, 0 }
+-- Space the dialog border takes inside the settings window.
+local BLIZZARD_PADDING = 10
+
 local function Call(object, method, ...)
 	local func = object and object[method]
 	if type(func) == "function" then
@@ -80,31 +107,80 @@ function Skin:Init()
 		end
 	end
 	self.elvui = self.E ~= nil
-	-- EllesmereUI only lends its accent color and font; with ElvUI loaded ElvUI's look wins.
 	self.eui = type(_G.EllesmereUI) == "table" and _G.EllesmereUI or nil
-	self.flat = not self.elvui
+	local settings = ns.db and ns.db.settings
+	local chosen = settings and settings.optionsStyle
+	self.style = self:IsStyleAvailable(chosen) and chosen or self:DefaultStyle()
+	self.flat = self.style == "flat" or self.style == "ellesmere"
 	self.fonts = {}
 end
 
-function Skin:GetFont()
-	local E = self.E
-	if E and E.media and E.media.normFont then
-		return E.media.normFont
+-- Blizzard and flat always work; EllesmereUI needs its plugin API, ElvUI needs ElvUI loaded.
+function Skin:IsStyleAvailable(style)
+	if style == "blizzard" or style == "flat" then
+		return true
+	elseif style == "ellesmere" then
+		local eui = _G.EllesmereUI
+		return type(eui) == "table" and type(eui.RegisterPlugin) == "function"
+	elseif style == "elvui" then
+		return self.E ~= nil
 	end
-	local eui = self.eui
+	return false
+end
+
+function Skin:DefaultStyle()
+	if self:IsStyleAvailable("ellesmere") then
+		return "ellesmere"
+	elseif self:IsStyleAvailable("elvui") then
+		return "elvui"
+	end
+	return "flat"
+end
+
+-- Settings widgets go through ElvUI's skinning API only in the ElvUI style.
+function Skin:ElvSkin()
+	return self.style == "elvui" and self.S ~= nil
+end
+
+-- Space a window border takes inside the settings window.
+function Skin:WindowPadding()
+	return self.style == "blizzard" and BLIZZARD_PADDING or 0
+end
+
+-- EllesmereUI's font, unless the client's letters are missing from it.
+local function EllesmereFont(eui)
 	if eui and type(eui.GetFontPath) == "function" and not GAME_FONT_LOCALES[GetLocale()] then
 		local ok, path = pcall(eui.GetFontPath)
 		if ok and type(path) == "string" and path ~= "" then
 			return path
 		end
 	end
+end
+
+-- Font of the aura icons: ElvUI's, EllesmereUI's or the game's.
+function Skin:GetFont()
+	local E = self.E
+	if E and E.media and E.media.normFont then
+		return E.media.normFont
+	end
+	return EllesmereFont(self.eui) or STANDARD_TEXT_FONT or FALLBACK_FONT
+end
+
+-- Font of the settings: the game font in the Blizzard style, ElvUI's in the ElvUI style,
+-- EllesmereUI's (when installed) in the flat styles.
+function Skin:SettingsFont()
+	if self.style == "elvui" then
+		return self:GetFont()
+	elseif self.flat then
+		return EllesmereFont(self.eui) or STANDARD_TEXT_FONT or FALLBACK_FONT
+	end
 	return STANDARD_TEXT_FONT or FALLBACK_FONT
 end
 
 -- SetFont returns false when the font file is missing; then try the client font and finally keep
 -- the font object the FontString was created with, so SetText never runs on a font-less string.
-function Skin:SetFont(fontString, size, outline)
-	if fontString:SetFont(self:GetFont(), size, outline) then
+function Skin:SetFont(fontString, size, outline, path)
+	if fontString:SetFont(path or self:GetFont(), size, outline) then
 		return
 	end
 	if STANDARD_TEXT_FONT and fontString:SetFont(STANDARD_TEXT_FONT, size, outline) then
@@ -123,9 +199,13 @@ function Skin:GetTexCoord()
 	return DEFAULT_TEXCOORD
 end
 
--- Accent color used for headers, selections and highlights.
+-- Accent color used for headers, selections and highlights: gold in the Blizzard style, ElvUI's
+-- in the ElvUI style, EllesmereUI's (or its default) in the flat styles.
 function Skin:AccentColor()
-	local E = self.E
+	if self.style == "blizzard" then
+		return BLIZZARD_GOLD[1], BLIZZARD_GOLD[2], BLIZZARD_GOLD[3]
+	end
+	local E = self.style == "elvui" and self.E
 	local color = E and E.media and E.media.rgbvaluecolor
 	if type(color) == "table" and color.r then
 		return color.r, color.g, color.b
@@ -192,15 +272,16 @@ local function SetColor(texture, color)
 	texture:SetColorTexture(color[1], color[2], color[3], color[4])
 end
 
--- Background and 1px border through the backdrop API, which any frame can take on.
-local function Backdrop(frame, color, borderColor)
+-- Background and border through the backdrop API, which any frame can take on; a 1px flat border
+-- unless another backdrop is given.
+local function Backdrop(frame, color, borderColor, backdrop)
 	if not frame.SetBackdrop then
 		Mixin(frame, BackdropTemplateMixin)
 		if frame.OnBackdropSizeChanged then
 			frame:HookScript("OnSizeChanged", frame.OnBackdropSizeChanged)
 		end
 	end
-	frame:SetBackdrop({ bgFile = FLAT, edgeFile = FLAT, edgeSize = 1 })
+	frame:SetBackdrop(backdrop or { bgFile = FLAT, edgeFile = FLAT, edgeSize = 1 })
 	frame:SetBackdropColor(color[1], color[2], color[3], color[4])
 	frame:SetBackdropBorderColor(borderColor[1], borderColor[2], borderColor[3], borderColor[4])
 end
@@ -250,7 +331,7 @@ function Skin:ButtonFonts(size, kind)
 	fonts = {}
 	for state, alpha in pairs(TEXT_ALPHA[kind]) do
 		local font = CreateFont("sFilterFont_" .. key .. "_" .. state)
-		if not font:SetFont(self:GetFont(), size, "") then
+		if not font:SetFont(self:SettingsFont(), size, "") then
 			font:SetFont(STANDARD_TEXT_FONT or FALLBACK_FONT, size, "")
 		end
 		font:SetTextColor(1, 1, 1, alpha)
@@ -275,9 +356,18 @@ local function FlatBackdrop(frame, alpha, borderAlpha)
 end
 Skin.FlatBackdrop = FlatBackdrop
 
--- Main settings window and popups.
-function Skin:Window(frame)
-	if self.E and Call(frame, "SetTemplate", "Transparent") then
+-- Main settings window and popups; compact for small ones such as the unlock bar, where the
+-- Blizzard dialog border would be too heavy.
+function Skin:Window(frame, compact)
+	if self.style == "elvui" and Call(frame, "SetTemplate", "Transparent") then
+		return
+	end
+	if self.style == "blizzard" then
+		if compact then
+			Backdrop(frame, { 0, 0, 0, 0.85 }, { 0.8, 0.8, 0.8, 1 }, BLIZZARD_PANEL)
+		else
+			Backdrop(frame, { 1, 1, 1, 1 }, { 1, 1, 1, 1 }, BLIZZARD_WINDOW)
+		end
 		return
 	end
 	Backdrop(frame, STYLE.window, STYLE.windowBorder)
@@ -313,7 +403,11 @@ end
 
 -- Inner panels (lists, editors).
 function Skin:Panel(frame)
-	if self.E and Call(frame, "SetTemplate", "Transparent") then
+	if self.style == "elvui" and Call(frame, "SetTemplate", "Transparent") then
+		return
+	end
+	if self.style == "blizzard" then
+		Backdrop(frame, { 0.05, 0.05, 0.05, 0.6 }, { 0.6, 0.6, 0.6, 1 }, BLIZZARD_PANEL)
 		return
 	end
 	Backdrop(frame, STYLE.panel, STYLE.panelBorder)
@@ -321,7 +415,7 @@ end
 
 -- Movers shown while groups are unlocked.
 function Skin:Mover(frame)
-	if not (self.E and Call(frame, "SetTemplate", "Transparent")) then
+	if not (self.style == "elvui" and Call(frame, "SetTemplate", "Transparent")) then
 		FlatBackdrop(frame, 0.55)
 	end
 end
@@ -337,7 +431,7 @@ function Skin:SetMoverHighlight(frame, highlighted)
 end
 
 function Skin:Button(button)
-	if self.S then
+	if self:ElvSkin() then
 		pcall(self.S.HandleButton, self.S, button)
 		return
 	end
@@ -393,7 +487,7 @@ end
 
 -- A thin cross drawn with lines, like EllesmereUI's close icon.
 function Skin:CloseButton(button)
-	if self.S then
+	if self:ElvSkin() then
 		pcall(self.S.HandleCloseButton, self.S, button)
 		return
 	end
@@ -424,7 +518,7 @@ function Skin:CloseButton(button)
 end
 
 function Skin:EditBox(editBox)
-	if self.S then
+	if self:ElvSkin() then
 		pcall(self.S.HandleEditBox, self.S, editBox)
 		return
 	end
@@ -434,7 +528,7 @@ function Skin:EditBox(editBox)
 	Strip(editBox)
 	Backdrop(editBox, STYLE.input, STYLE.inputBorder)
 	Call(editBox, "SetTextInsets", 6, 6, 0, 0)
-	if editBox.SetFont and editBox:SetFont(self:GetFont(), 12, "") then
+	if editBox.SetFont and editBox:SetFont(self:SettingsFont(), 12, "") then
 		editBox:SetTextColor(1, 1, 1, 0.9)
 	end
 	editBox.sfFlat = true
@@ -442,7 +536,7 @@ end
 
 -- A square box with an accent square inside when checked, like EllesmereUI's checkbox.
 function Skin:CheckBox(check)
-	if self.S then
+	if self:ElvSkin() then
 		pcall(self.S.HandleCheckBox, self.S, check)
 		return
 	end
@@ -478,7 +572,7 @@ function Skin:CheckBox(check)
 end
 
 function Skin:Dropdown(dropdown, width)
-	if self.S then
+	if self:ElvSkin() then
 		pcall(self.S.HandleDropDownBox, self.S, dropdown, width)
 		return
 	end
@@ -494,7 +588,7 @@ function Skin:Dropdown(dropdown, width)
 		dropdown.Arrow:SetVertexColor(1, 1, 1, 0.6)
 	end
 	if dropdown.Text then
-		self:SetFont(dropdown.Text, 12, "")
+		self:SetFont(dropdown.Text, 12, "", self:SettingsFont())
 		dropdown.Text:SetTextColor(1, 1, 1, 0.8)
 	end
 	dropdown:HookScript("OnEnter", function(self)
@@ -508,7 +602,7 @@ end
 
 -- A thin track with a light thumb; the template's arrows stay, toned down.
 function Skin:ScrollBar(scrollBar)
-	if self.S then
+	if self:ElvSkin() then
 		pcall(self.S.HandleTrimScrollBar, self.S, scrollBar)
 		return
 	end
@@ -548,13 +642,13 @@ function Skin:ScrollBar(scrollBar)
 end
 
 function Skin:Slider(slider)
-	if self.S then
+	if self:ElvSkin() then
 		pcall(self.S.HandleSliderFrame, self.S, slider)
 	end
 end
 
 function Skin:FontString(fontString, size, outline)
-	if not (self.E and Call(fontString, "FontTemplate", nil, size, outline)) then
-		self:SetFont(fontString, size or 12, outline or "")
+	if not (self.style == "elvui" and Call(fontString, "FontTemplate", nil, size, outline)) then
+		self:SetFont(fontString, size or 12, outline or "", self:SettingsFont())
 	end
 end

@@ -1,8 +1,9 @@
--- EllesmereUI integration. With EllesmereUI installed, sFilter's settings get a section of their own
--- in EllesmereUI's settings panel through its plugin API (EllesmereUI/PLUGINS_API.md): one module
--- with a tab per sFilter page. A tab shows the same page frame as sFilter's own window; the frame
--- moves into the tab when the tab is shown and back when sFilter's window opens. EllesmereUI's
--- panel does not open in combat, so /sf falls back to sFilter's window there.
+-- EllesmereUI integration. In the EllesmereUI settings style (the default when EllesmereUI is
+-- installed), sFilter's settings get a section of their own in EllesmereUI's settings panel
+-- through its plugin API (EllesmereUI/PLUGINS_API.md): one module with a tab per sFilter page. A
+-- tab shows the same page frame as sFilter's own window; the frame moves into the tab when the
+-- tab is shown and back when sFilter's window opens. EllesmereUI's panel does not open in combat,
+-- so /sf falls back to sFilter's window there. In the other styles sFilter stays out of the panel.
 
 local _, ns = ...
 local L = ns.L
@@ -35,7 +36,7 @@ function Ellesmere:ShowHost(host)
 	end
 end
 
--- Builds one tab: a toolbar (unlock button, profile) above the page, scaled and centered.
+-- Builds one tab: a toolbar (profile, style menu, unlock button) above the page, scaled and centered.
 function Ellesmere:BuildPage(pageName, parent, yOffset)
 	local page = self.pageByTitle[pageName]
 	local Options = ns.Options
@@ -56,6 +57,8 @@ function Ellesmere:BuildPage(pageName, parent, yOffset)
 	profile:SetPoint("TOPLEFT", 6, -10)
 	local unlock = Options:CreateUnlockButton(host)
 	unlock:SetPoint("TOPRIGHT", -2, -4)
+	host.style = Options:CreateStyleDropdown(host)
+	host.style:SetPoint("RIGHT", unlock, "LEFT", -8, 0)
 
 	host.body = CreateFrame("Frame", nil, host)
 	host.body:SetPoint("TOPLEFT", 0, -TOOLBAR_HEIGHT)
@@ -73,7 +76,7 @@ function Ellesmere:Init()
 	self.pageByTitle = {}
 	self.api = nil
 	local api = GetAPI()
-	if not api then
+	if not api or ns.Skin.style ~= "ellesmere" then
 		return
 	end
 

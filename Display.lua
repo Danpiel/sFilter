@@ -644,7 +644,7 @@ function Display:UpdateUnlockBar()
 		bar:RegisterForDrag("LeftButton")
 		bar:SetScript("OnDragStart", bar.StartMoving)
 		bar:SetScript("OnDragStop", bar.StopMovingOrSizing)
-		ns.Skin:Window(bar)
+		ns.Skin:Window(bar, true)
 
 		bar.title = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		ns.Skin:FontString(bar.title, 13, "OUTLINE")
