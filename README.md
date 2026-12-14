@@ -98,3 +98,7 @@ python tests/run.py .
    ```
 
 Тег запускает GitHub Actions (`.github/workflows/release.yml`). Он проверяет, что тег совпадает с версией в TOC и что в `CHANGELOG.md` есть раздел этой версии. Затем пакетировщик BigWigs (`.pkgmeta`) собирает `sFilter-<версия>.zip` без `tests`, загружает его на CurseForge (проект из `## X-Curse-Project-ID`, версии игры из `## Interface`) и создаёт релиз на GitHub с архивом и `release.json`. Ключ CurseForge хранится в секрете репозитория `CF_API_KEY`.
+
+## Лицензия
+
+MIT, см. [LICENSE](LICENSE). Код sFilter 10 написан заново; от оригинального sFilter Nils Ruesch и ALZA осталась только текстура `Textures/gloss.tga`.
