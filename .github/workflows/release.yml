@@ -47,7 +47,8 @@ jobs:
       - name: Package and upload
         uses: BigWigsMods/packager@v2
         with:
-          args: -n "sFilter-${{ steps.version.outputs.version }}:sFilter-${{ steps.version.outputs.version }}"
+          # -u keeps the LF line endings of the repository in the zip.
+          args: -u -n "sFilter-${{ steps.version.outputs.version }}:sFilter-${{ steps.version.outputs.version }}"
           pandoc: false
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
