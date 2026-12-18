@@ -1,10 +1,13 @@
 # sFilter changelog
 
-## Unreleased
+## 10.5.0
 
 - **Totem timers.** An icon can track totems: it shows while one of its totems stands, and its timer is the totem's remaining life, with the usual fade and expiry flash. Tick "Show while the totem stands (totem timer)" in the icon editor; a totem spell added to the icon list gets it by itself. Ranks are recognised by spell ID and by name.
 - **Totems group for Forever shamans.** A "Totems" row above the defensives with one icon per element (fire, earth, water, air), each covering every totem of that element in all ranks, Decoy Totem included. Saved Forever shaman profiles get the group once, if there is room for another group.
 - Where the game hides totem details (as it does for auras in combat), a totem seen before stays shown with its timer, and a totem placed meanwhile is recognised by your own cast. Totems already out at a `/reload` in that state show again once placed anew.
+- **Settings in the shared settings window.** `/sf` and the addon compartment open sFilter's page in the settings window Danpiel's addons share (`/daddons`): Icons, Groups, Export / Import and Cooldown Manager as tabs, with the style menu and the unlock button under them. If you picked the EllesmereUI style, `/sf` still opens EllesmereUI's panel; in combat, where neither opens, sFilter's own window does. sFilter no longer adds an entry to the game's AddOns settings.
+
+The `.toc` gained a file: restart the game after updating, `/reload` is not enough.
 
 ## 10.4.0
 
