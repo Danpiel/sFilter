@@ -258,7 +258,7 @@ end
 
 local function StatusText(icon)
 	local status = ns.Tracker:CombatStatus(icon)
-	if status == "native" or status == "cooldown" then
+	if status == "native" or status == "cooldown" or status == "totem" then
 		return GREEN .. L["works in combat"] .. "|r"
 	elseif status == "cdm" then
 		return GREEN .. L["in combat: via Cooldown Manager"] .. "|r"
@@ -272,7 +272,7 @@ end
 
 local function StatusTag(icon)
 	local status = ns.Tracker:CombatStatus(icon)
-	if status == "native" or status == "cooldown" then
+	if status == "native" or status == "cooldown" or status == "totem" then
 		return GREEN .. L["combat"] .. "|r"
 	elseif status == "cdm" then
 		return GREEN .. "CDM|r"
@@ -664,7 +664,7 @@ local function SetupSpellRow(row, item)
 	row.source:SetShown(item.ids ~= nil)
 	if item.ids then
 		row.source:SetText(item.any and L["Anyone"] or L["Mine"])
-		row.source:SetEnabled(not item.cooldown)
+		row.source:SetEnabled(not item.noSource)
 	end
 end
 
@@ -683,7 +683,7 @@ function Options:BuildIconsPage(page)
 		local harmful = C_Spell and C_Spell.IsSpellHarmful and C_Spell.IsSpellHarmful(spellID)
 		local icon = {
 			spells = { spellID },
-			track = "aura",
+			track = ns.Defaults.IsTotemSpell(spellID) and "totem" or "aura",
 			unit = harmful and "target" or "player",
 			filter = harmful and "HARMFUL" or "HELPFUL",
 			anySource = {},
@@ -722,8 +722,8 @@ function Options:BuildIconsPage(page)
 		end
 		row.title:SetText(title)
 		local group = Profile.GetGroup(ns.profile, icon.group)
-		row.sub:SetText(string.format("%s %s · %s #%d · %s", UNIT_LABELS[icon.unit], FILTER_LABELS[icon.filter]:lower(),
-			group and group.name or "?", icon.slot, StatusTag(icon)))
+		local watches = icon.track == "totem" and L["Totem"] or (UNIT_LABELS[icon.unit] .. " " .. FILTER_LABELS[icon.filter]:lower())
+		row.sub:SetText(string.format("%s · %s #%d · %s", watches, group and group.name or "?", icon.slot, StatusTag(icon)))
 		row.selected:SetShown(icon == Options.selectedIcon)
 	end)
 	self.iconList:SetPoint("TOPLEFT", 4, -48)
@@ -861,9 +861,15 @@ function Options:BuildIconsPage(page)
 		end)
 	end)
 	editor.cooldown:SetPoint("TOPLEFT", editor.disabled, "BOTTOMLEFT", 0, -2)
+	editor.totem = Check(editor, L["Show while the totem stands (totem timer)"], function(checked)
+		Edit(function(icon)
+			icon.track = checked and "totem" or "aura"
+		end)
+	end)
+	editor.totem:SetPoint("TOPLEFT", editor.cooldown, "BOTTOMLEFT", 0, -2)
 
 	editor.help = Text(editor, L["ICONS_HELP"], 11, "GameFontNormalSmall")
-	editor.help:SetPoint("TOPLEFT", editor.cooldown, "BOTTOMLEFT", 4, -14)
+	editor.help:SetPoint("TOPLEFT", editor.totem, "BOTTOMLEFT", 4, -10)
 	editor.help:SetPoint("RIGHT", -6, 0)
 	editor.help:SetTextColor(0.75, 0.75, 0.75)
 
@@ -907,7 +913,7 @@ function Options:RefreshIcons()
 		local name = entry.name or "..."
 		local item = byName[name]
 		if not item then
-			item = { name = name, ids = {}, any = false, cooldown = icon.track == "cooldown" }
+			item = { name = name, ids = {}, any = false, noSource = icon.track ~= "aura" }
 			byName[name] = item
 			items[#items + 1] = item
 		end
@@ -930,9 +936,10 @@ function Options:RefreshIcons()
 	end
 	editor.disabled:SetChecked(icon.disabled)
 	editor.cooldown:SetChecked(icon.track == "cooldown")
-	-- Unit, aura type and whose auras count do not apply to cooldown icons.
-	editor.unit:SetEnabled(icon.track ~= "cooldown")
-	editor.filter:SetEnabled(icon.track ~= "cooldown")
+	editor.totem:SetChecked(icon.track == "totem")
+	-- Unit, aura type and whose auras count apply to aura icons only, not to cooldowns and totems.
+	editor.unit:SetEnabled(icon.track == "aura")
+	editor.filter:SetEnabled(icon.track == "aura")
 end
 
 ------------------------------------------------------------------------

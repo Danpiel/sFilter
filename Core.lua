@@ -18,7 +18,7 @@ ns.mediaPath = "Interface\\AddOns\\" .. ADDON .. "\\Textures\\"
 
 ns.UNITS = { "player", "target", "pet", "focus" }
 ns.FILTERS = { "HELPFUL", "HARMFUL" }
-ns.TRACKS = { "aura", "cooldown" }
+ns.TRACKS = { "aura", "cooldown", "totem" }
 ns.DIRECTIONS = { "RIGHT", "LEFT", "UP", "DOWN" }
 
 ns.unlocked = false

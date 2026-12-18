@@ -174,7 +174,7 @@ end
 function CDM:FindIcon(ids)
 	for _, icon in ipairs(ns.profile.icons) do
 		local rt = RT[icon]
-		if rt and rt.slot and rt.source == "own" and not icon.disabled and icon.track ~= "cooldown" then
+		if rt and rt.slot and rt.source == "own" and not icon.disabled and (icon.track or "aura") == "aura" then
 			local group = rt.slot.groupFrame.group
 			if group and not group.hidden and IconMatches(rt, ids) then
 				return icon

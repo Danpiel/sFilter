@@ -125,7 +125,7 @@ function Native:Init()
 end
 
 function Native:IsEligible(icon)
-	return self.available and icon.track ~= "cooldown" and ELIGIBLE[icon.unit] == icon.filter
+	return self.available and (icon.track or "aura") == "aura" and ELIGIBLE[icon.unit] == icon.filter
 end
 
 function Native:GetContainer(unit)

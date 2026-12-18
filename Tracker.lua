@@ -4,7 +4,8 @@
 -- unit are collected once and every icon looks its spells up by ID and by name, like sFilter did.
 -- While aura data is secret an addon cannot tell which aura is which, so an icon can only be shown
 -- if Blizzard flagged one of its spells as non-secret, or if the Cooldown Manager tracks it (the
--- CDMBridge then takes over the icon, see CDMBridge.lua).
+-- CDMBridge then takes over the icon, see CDMBridge.lua). Cooldown and totem icons are scanned
+-- under their own pseudo units.
 
 local _, ns = ...
 
@@ -34,10 +35,14 @@ local GLOBAL_EVENTS = {
 	"SPELL_DATA_LOAD_RESULT",
 	"SPELLS_CHANGED",
 	"SPELL_UPDATE_COOLDOWN",
+	"PLAYER_TOTEM_UPDATE",
 }
 
--- Icons that track a spell cooldown instead of an aura are scanned under this pseudo unit.
+-- Icons that track a spell cooldown or a totem instead of an aura are scanned under these
+-- pseudo units.
 local COOLDOWN = "cooldown"
+local TOTEM = "totem"
+local PSEUDO_UNITS = { COOLDOWN, TOTEM }
 
 function Tracker:GetRuntime(icon)
 	local rt = RT[icon]
@@ -148,18 +153,28 @@ function Tracker:Init()
 		Tracker:OnUpdate(elapsed)
 	end)
 	self.eventFrame = frame
+
+	-- The player's own casts name the totem a slot gets while the slots name nothing.
+	self.totems = { owners = {}, pending = {} }
+	local casts = CreateFrame("Frame")
+	casts:SetScript("OnEvent", function(_, _, _, _, spellID)
+		Tracker:OnTotemCast(spellID)
+	end)
+	self.castFrame = casts
 end
 
 function Tracker:Rebuild()
 	for _, unit in ipairs(ns.UNITS) do
 		wipe(self.byUnit[unit])
 	end
-	self.byUnit[COOLDOWN] = self.byUnit[COOLDOWN] or {}
-	wipe(self.byUnit[COOLDOWN])
+	for _, unit in ipairs(PSEUDO_UNITS) do
+		self.byUnit[unit] = self.byUnit[unit] or {}
+		wipe(self.byUnit[unit])
+	end
 	for _, icon in ipairs(ns.profile.icons) do
 		self:Resolve(icon)
 		if not icon.disabled then
-			local list = self.byUnit[icon.track == "cooldown" and COOLDOWN or icon.unit]
+			local list = self.byUnit[(icon.track == "cooldown" and COOLDOWN) or (icon.track == "totem" and TOTEM) or icon.unit]
 			list[#list + 1] = icon
 		end
 	end
@@ -170,6 +185,11 @@ function Tracker:Rebuild()
 		else
 			watcher:UnregisterEvent("UNIT_AURA")
 		end
+	end
+	if #self.byUnit[TOTEM] > 0 then
+		pcall(self.castFrame.RegisterUnitEvent, self.castFrame, "UNIT_SPELLCAST_SUCCEEDED", "player")
+	else
+		self.castFrame:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 	end
 end
 
@@ -186,13 +206,17 @@ function Tracker:MarkAll()
 	for _, unit in ipairs(ns.UNITS) do
 		self.dirty[unit] = true
 	end
-	self.dirty[COOLDOWN] = true
+	for _, unit in ipairs(PSEUDO_UNITS) do
+		self.dirty[unit] = true
+	end
 	self.anyDirty = true
 end
 
 function Tracker:OnEvent(event, ...)
 	if event == "SPELL_UPDATE_COOLDOWN" then
 		self:MarkDirty(COOLDOWN)
+	elseif event == "PLAYER_TOTEM_UPDATE" then
+		self:OnTotemUpdate(...)
 	elseif event == "PLAYER_TARGET_CHANGED" then
 		self:MarkDirty("target")
 	elseif event == "PLAYER_FOCUS_CHANGED" then
@@ -256,8 +280,10 @@ function Tracker:ScanAll()
 		self.dirty[unit] = nil
 		self:ScanUnit(unit)
 	end
-	self.dirty[COOLDOWN] = nil
-	self:ScanUnit(COOLDOWN)
+	for _, unit in ipairs(PSEUDO_UNITS) do
+		self.dirty[unit] = nil
+		self:ScanUnit(unit)
+	end
 	self.anyDirty = false
 	ns.Display:Render()
 end
@@ -420,9 +446,212 @@ local function ScanCooldown(icon, rt)
 	end
 end
 
+------------------------------------------------------------------------
+-- Totem icons
+------------------------------------------------------------------------
+
+-- A totem icon lists the spells that summon its totems (every rank) and is shown while one of
+-- them stands, with the totem's remaining life as its timer. The game reports totems per slot;
+-- on Forever each element has its own (fire, earth, water, air).
+--
+-- Where the game hides totem details (the same restrictions as for auras) a slot still tells
+-- whether something stands in it and hands out a duration object for its timer, but not which
+-- totem it is. Then the slot keeps the totem it was last seen with, and a totem placed meanwhile
+-- is named by the player's own cast: a slot that changes within PAIR_WINDOW after the cast of a
+-- tracked totem spell, or within LATE_WINDOW before it, holds that totem. Not covered while
+-- hidden: totems that were already out at a /reload and totems the player did not cast.
+
+local PAIR_WINDOW = 1
+local LATE_WINDOW = 0.5
+
+-- The value, or nil if it is secret.
+local function Plain(value)
+	if value == nil or ns.IsSecret(value) then
+		return nil
+	end
+	return value
+end
+
+-- "Searing Totem V" -> "Searing Totem": a totem's name carries its rank as a Roman numeral.
+local function TotemBaseName(name)
+	return (name:gsub("%s+[IVXL]+$", ""))
+end
+
+local function TimerIsZero(timer)
+	return timer:IsZero()
+end
+
+-- The slot's duration object while something stands in it, true if it stands but the object
+-- itself is hidden, false if the slot is empty, nil if the client cannot tell.
+local function TotemTimer(slot)
+	if not GetTotemDuration then
+		return nil
+	end
+	local ok, timer = pcall(GetTotemDuration, slot)
+	if not ok then
+		return nil
+	end
+	if timer == nil then
+		return false
+	end
+	if ns.IsSecret(timer) then
+		return true
+	end
+	local okZero, zero = pcall(TimerIsZero, timer)
+	if okZero and Plain(zero) == true then
+		return false
+	end
+	return timer
+end
+
+-- What stands in a slot: { filled, id, name, texture, start, duration, modRate, timer }.
+function Tracker:ReadTotemSlot(slot)
+	local owners = self.totems.owners
+	local info = { slot = slot }
+	local ok, have, name, start, duration, texture, modRate, spellID = pcall(GetTotemInfo, slot)
+	if ok then
+		have, name, start, duration = Plain(have), Plain(name), Plain(start), Plain(duration)
+		texture, modRate, spellID = Plain(texture), Plain(modRate), Plain(spellID)
+	else
+		have, name, start, duration, texture, modRate, spellID = nil, nil, nil, nil, nil, nil, nil
+	end
+
+	local timer
+	if have ~= nil then
+		info.filled = have and name ~= "" or false
+	else
+		timer = TotemTimer(slot)
+		info.filled = timer and true or false
+	end
+	if info.filled and type(start) == "number" and type(duration) == "number" and duration > 0 then
+		if start + duration <= GetTime() then
+			info.filled = false
+		else
+			info.start, info.duration, info.modRate = start, duration, modRate
+		end
+	end
+	if not info.filled then
+		owners[slot] = nil
+		return info
+	end
+	if not info.duration then
+		if timer == nil then
+			timer = TotemTimer(slot)
+		end
+		info.timer = type(timer) ~= "boolean" and timer or nil
+	end
+
+	info.id = type(spellID) == "number" and spellID > 0 and spellID or nil
+	info.name = type(name) == "string" and name ~= "" and TotemBaseName(name) or nil
+	if info.id or info.name then
+		owners[slot] = { id = info.id, name = info.name, texture = texture }
+		info.texture = texture
+	elseif owners[slot] then
+		local owner = owners[slot]
+		info.id, info.name, info.texture = owner.id, owner.name, owner.texture
+	end
+	return info
+end
+
+local function TotemMatches(rt, info)
+	if info.id and rt.ids[info.id] then
+		return true
+	end
+	if info.name and rt.names[info.name] then
+		return true
+	end
+	-- Another rank of a listed spell.
+	local spellName = info.id and ns.GetSpellNameAndIcon(info.id)
+	return spellName ~= nil and rt.names[spellName] == true
+end
+
+local function SetTotemActive(state, info, rt)
+	state.active = true
+	state.texture = info.texture or (info.id and select(2, ns.GetSpellNameAndIcon(info.id))) or rt.texture
+	state.count = 0
+	if info.duration then
+		state.duration, state.expiration, state.timeMod = info.duration, info.start + info.duration, info.modRate or 1
+	else
+		state.duration, state.expiration, state.timeMod = 0, 0, 1
+		state.durationObject = info.timer
+	end
+end
+
+function Tracker:ScanTotems(icons)
+	local slots = {}
+	for slot = 1, MAX_TOTEMS or 4 do
+		slots[slot] = self:ReadTotemSlot(slot)
+	end
+	for _, icon in ipairs(icons) do
+		local rt = RT[icon] or self:Resolve(icon)
+		local state = rt.state
+		state.active, state.blocked, state.durationObject = false, false, nil
+		for _, info in ipairs(slots) do
+			if info.filled and TotemMatches(rt, info) then
+				SetTotemActive(state, info, rt)
+				break
+			end
+		end
+	end
+end
+
+-- A totem icon that lists the spell, by ID or by name (another rank).
+function Tracker:TotemIconFor(spellID, name)
+	for _, icon in ipairs(self.byUnit[TOTEM] or {}) do
+		local rt = RT[icon]
+		if rt and (rt.ids[spellID] or (name and rt.names[name])) then
+			return icon
+		end
+	end
+end
+
+-- PLAYER_TOTEM_UPDATE: a slot got or lost a totem. Right after the cast of a tracked totem the
+-- slot holds that totem; what the slot itself says still wins in the scan.
+function Tracker:OnTotemUpdate(slot)
+	slot = Plain(slot)
+	if type(slot) == "number" then
+		local totems, now = self.totems, GetTime()
+		local cast = totems.cast
+		if cast and now - cast.at <= PAIR_WINDOW then
+			totems.owners[slot] = { id = cast.id, name = cast.name }
+			totems.pending[slot] = nil
+		else
+			totems.pending[slot] = now
+		end
+	end
+	self:MarkDirty(TOTEM)
+end
+
+-- UNIT_SPELLCAST_SUCCEEDED of the player: a tracked totem spell names the slot that changed just
+-- before the cast (the update can come first).
+function Tracker:OnTotemCast(spellID)
+	spellID = Plain(spellID)
+	if type(spellID) ~= "number" then
+		return
+	end
+	local name = ns.GetSpellNameAndIcon(spellID)
+	if not self:TotemIconFor(spellID, name) then
+		return
+	end
+	local totems, now = self.totems, GetTime()
+	totems.cast = { id = spellID, name = name, at = now }
+	for slot, at in pairs(totems.pending) do
+		if now - at <= LATE_WINDOW then
+			totems.owners[slot] = { id = spellID, name = name }
+		end
+		totems.pending[slot] = nil
+	end
+	self:MarkDirty(TOTEM)
+end
+
 function Tracker:ScanUnit(unit)
 	local icons = self.byUnit[unit]
 	if not icons or #icons == 0 then
+		return
+	end
+
+	if unit == TOTEM then
+		self:ScanTotems(icons)
 		return
 	end
 
@@ -486,7 +715,8 @@ end
 ------------------------------------------------------------------------
 
 -- "native": shown in combat by Blizzard's aura container; "cdm": shown in combat through the
--- Cooldown Manager; "open": readable in combat (non-secret); "ooc": only out of combat.
+-- Cooldown Manager; "cooldown" and "totem": icons of those kinds, which work in combat; "open":
+-- readable in combat (non-secret); "ooc": only out of combat.
 function Tracker:CombatStatus(icon)
 	local rt = RT[icon]
 	if not rt then
@@ -495,8 +725,8 @@ function Tracker:CombatStatus(icon)
 	if rt.source == "native" or rt.source == "cdm" then
 		return rt.source
 	end
-	if icon.track == "cooldown" then
-		return "cooldown"
+	if icon.track == "cooldown" or icon.track == "totem" then
+		return icon.track
 	end
 	if #rt.whitelist > 0 then
 		return "open"

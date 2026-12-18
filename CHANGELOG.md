@@ -1,5 +1,11 @@
 # sFilter changelog
 
+## Unreleased
+
+- **Totem timers.** An icon can track totems: it shows while one of its totems stands, and its timer is the totem's remaining life, with the usual fade and expiry flash. Tick "Show while the totem stands (totem timer)" in the icon editor; a totem spell added to the icon list gets it by itself. Ranks are recognised by spell ID and by name.
+- **Totems group for Forever shamans.** A "Totems" row above the defensives with one icon per element (fire, earth, water, air), each covering every totem of that element in all ranks, Decoy Totem included. Saved Forever shaman profiles get the group once, if there is room for another group.
+- Where the game hides totem details (as it does for auras in combat), a totem seen before stays shown with its timer, and a totem placed meanwhile is recognised by your own cast. Totems already out at a `/reload` in that state show again once placed anew.
+
 ## 10.4.0
 
 - **Lightning Shield for shamans.** The shaman buff group has a Lightning Shield icon. On Forever it covers every rank and the free shield from the Ten Storms set bonus; on retail, Lightning Shield. Saved shaman profiles get it once, in the first free buff slot. Only your own shield counts.

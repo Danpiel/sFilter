@@ -178,10 +178,11 @@ check(#ns.profile.icons == #ns.Defaults.presets[game].WARLOCK, "default warlock 
 
 for gameKey, classes in pairs(ns.Defaults.presets) do
 	for class, icons in pairs(classes) do
-		local profile = ns.Profile.Sanitize({ groups = ns.Defaults.Groups(), icons = ns.Defaults.Icons(gameKey, class) })
+		local profile = ns.Profile.CreateDefault(gameKey, class)
 		check(#profile.icons == #icons, "preset " .. gameKey .. " " .. class .. " survives sanitize")
 		local slots = {}
-		for _, icon in ipairs(profile.icons) do
+		for i, icon in ipairs(profile.icons) do
+			check(icon.group == icons[i].group and (icons[i].track or "aura") == icon.track, "preset " .. gameKey .. " " .. class .. " icon keeps its group and kind")
 			check(ns.Profile.GetGroup(profile, icon.group) ~= nil, "preset group exists " .. class)
 			local group = ns.Profile.GetGroup(profile, icon.group)
 			check(icon.slot <= group.perRow, "preset " .. gameKey .. " " .. class .. " slot fits in one row (" .. icon.group .. " #" .. icon.slot .. ")")
@@ -562,13 +563,13 @@ do
 		{ spells = { 20050 } },                -- Vengeance
 		{ spells = { 172, 6222 } },            -- Corruption
 	} }
-	check(ns.Profile.Migrate(old, nil) == 7, "migration returns the new revision")
+	check(ns.Profile.Migrate(old, nil) == 8, "migration returns the new revision")
 	check(#old.icons == 2 and #old.icons[1].spells == 1 and old.icons[1].spells[1] == 400613, "passive part removed, active part kept")
 	check(old.icons[2].spells[1] == 172, "unrelated icons untouched")
 	local again = { icons = { { spells = { 20050 } } } }
 	ns.Profile.Migrate(again, 2)
 	check(#again.icons == 1, "migration runs only for older revisions")
-	check(sFilterDB.revisions[ns:ProfileKey()] == 7, "revision stored for the profile")
+	check(sFilterDB.revisions[ns:ProfileKey()] == 8, "revision stored for the profile")
 	local presetIDs = {}
 	for _, classes in pairs(ns.Defaults.presets) do
 		for _, icons in pairs(classes) do
@@ -666,21 +667,78 @@ do
 			{ spells = { 409324 }, group = "buff", slot = 2 }, -- Ancestral Guidance
 		} }
 	end
+	local function lightningShields(profile)
+		local found = {}
+		for _, icon in ipairs(profile.icons) do
+			if tContains(icon.spells, 324) or tContains(icon.spells, 192106) then found[#found + 1] = icon end
+		end
+		return found
+	end
 	local forever = shaman()
 	ns.Profile.Migrate(forever, 6, "forever", "SHAMAN")
 	local added = forever.icons[3]
 	check(added and added.unit == "player" and added.filter == "HELPFUL" and added.group == "buff" and added.slot == 3 and tContains(added.spells, 324) and tContains(added.spells, 10432) and #added.anySource == 0, "Lightning Shield added to an old Forever shaman profile")
+	local icons = #forever.icons
 	ns.Profile.Migrate(forever, 6, "forever", "SHAMAN")
-	check(#forever.icons == 3, "Lightning Shield is not added twice")
+	check(#lightningShields(forever) == 1 and #forever.icons == icons, "Lightning Shield is not added twice")
 	local retailShaman = shaman()
 	ns.Profile.Migrate(retailShaman, 6, "retail", "SHAMAN")
 	check(retailShaman.icons[3] and retailShaman.icons[3].spells[1] == 192106, "Lightning Shield added to an old retail shaman profile")
 	local current = shaman()
 	ns.Profile.Migrate(current, 7, "forever", "SHAMAN")
-	check(#current.icons == 2, "profiles at revision 7 are left alone")
+	check(#lightningShields(current) == 0, "profiles at revision 7 get no Lightning Shield")
 	local paladin = { groups = { { key = "buff" } }, icons = {} }
 	ns.Profile.Migrate(paladin, 6, "forever", "PALADIN")
 	check(#paladin.icons == 0, "other classes get no Lightning Shield")
+end
+
+-- Totem group added to existing Forever shaman profiles ------------------------
+do
+	local function shaman()
+		return ns.Profile.Sanitize({ groups = ns.Defaults.Groups(), icons = {
+			{ spells = { 16191 }, group = "buff", slot = 1 },
+			{ spells = { 324 }, group = "buff", slot = 3 },
+		} })
+	end
+	local preset = ns.Defaults.presets.forever.SHAMAN
+	local totems = {}
+	for _, icon in ipairs(preset) do
+		if icon.track == "totem" then totems[#totems + 1] = icon end
+	end
+	check(#totems == 4 and totems[1].group == "totem" and totems[1].slot == 1 and totems[4].slot == 4, "Forever shaman preset: four totem icons in the totem group")
+	check(tContains(totems[1].spells, 10438) and tContains(totems[1].spells, 8190) and tContains(totems[2].spells, 25361)
+		and tContains(totems[2].spells, 425874) and tContains(totems[3].spells, 10497) and tContains(totems[4].spells, 10614),
+		"one icon per element: fire, earth, water, air, every rank")
+	local fresh = ns.Profile.CreateDefault("forever", "SHAMAN")
+	local group = ns.Profile.GetGroup(fresh, "totem")
+	check(#fresh.groups == 5 and group and group.name == ns.L["Totems"] and group.y > 53 and group.fadeTime == 2, "a new Forever shaman profile has the totem group above the defensives")
+	check(#ns.Profile.CreateDefault("retail", "SHAMAN").groups == 4 and #ns.Profile.CreateDefault("forever", "WARLOCK").groups == 4, "retail shamans and other classes keep four groups")
+
+	local old = shaman()
+	ns.Profile.Migrate(old, 7, "forever", "SHAMAN")
+	group = ns.Profile.GetGroup(old, "totem")
+	local added = {}
+	for _, icon in ipairs(old.icons) do
+		if icon.track == "totem" then added[#added + 1] = icon end
+	end
+	check(group and group.size == 32 and group.perRow == 6 and #old.groups == 5, "totem group added to an old Forever shaman profile")
+	check(#added == 4 and added[1].group == "totem" and added[1].slot == 1 and added[1].disabled == false and #old.icons == 6, "with its four totem icons")
+	local same = ns.Profile.Sanitize(old)
+	check(#same.icons == 6 and same.icons[3].track == "totem" and same.icons[3].group == "totem", "the migrated profile is valid")
+	ns.Profile.Migrate(old, 7, "forever", "SHAMAN")
+	check(#old.groups == 5 and #old.icons == 6, "the totem group is not added twice")
+	local current = shaman()
+	ns.Profile.Migrate(current, 8, "forever", "SHAMAN")
+	check(#current.groups == 4 and #current.icons == 2, "profiles at revision 8 are left alone")
+	local retail = shaman()
+	ns.Profile.Migrate(retail, 7, "retail", "SHAMAN")
+	check(not ns.Profile.GetGroup(retail, "totem"), "retail shamans get no totem group")
+	local full = shaman()
+	while #full.groups < ns.Profile.LIMITS.groups do ns.Profile.AddGroup(full, "x") end
+	ns.Profile.Migrate(full, 7, "forever", "SHAMAN")
+	check(not ns.Profile.GetGroup(full, "totem") and #full.icons == 2, "no room for another group: nothing added")
+	local legacy = ns.Profile.CreateFromLegacy("forever", "SHAMAN", { { key = "def", x = 1, y = 2 }, { key = "buff" }, { key = "debuff" }, { key = "proc" } })
+	check(ns.Profile.GetGroup(legacy, "totem") and ns.Profile.GetGroup(legacy, "def").x == 1, "a DSFilter layout gets the totem group too")
 end
 
 -- Cooldown icons (Consecration-style ground effects) ---------------------------
@@ -724,6 +782,91 @@ if SCENARIO == "forever" or SCENARIO == "elvui" then
 	M.secret, M.now = false, 100
 	table.remove(ns.profile.icons)
 	ns:RefreshAll()
+end
+
+-- Totem icons ------------------------------------------------------------------
+if SCENARIO == "forever" or SCENARIO == "elvui" then
+	for id, name in pairs({ [3599] = "Searing Totem", [10438] = "Searing Totem", [8190] = "Magma Totem", [8512] = "Windfury Totem" }) do
+		M.spells[id] = { name = name }
+	end
+	local fire = { spells = { 3599, 8190 }, track = "totem", unit = "player", filter = "HELPFUL", anySource = {}, group = "debuff", slot = 7, disabled = false }
+	local air = { spells = { 8512 }, track = "totem", unit = "player", filter = "HELPFUL", anySource = {}, group = "debuff", slot = 8, disabled = false }
+	table.insert(ns.profile.icons, fire)
+	table.insert(ns.profile.icons, air)
+	ns:RefreshAll()
+	local frt, art = RT[fire], RT[air]
+	check(frt.source == "own" and ns.Tracker:CombatStatus(fire) == "totem" and not ns.Native:IsEligible(fire), "totem icon is drawn by sFilter and works in combat")
+	check(not frt.state.active and not frt.slot:IsShown(), "hidden while no totem stands")
+	local castFrame = ns.Tracker.castFrame
+	check(castFrame.__events.UNIT_SPELLCAST_SUCCEEDED and castFrame.__unitFilter.UNIT_SPELLCAST_SUCCEEDED[1] == "player", "the player's casts are watched while there are totem icons")
+
+	-- Readable totems: matched by spell ID (another rank by its name) or by the totem's name.
+	M.now = 110
+	M.totems[1] = { name = "Searing Totem VI", start = 100, duration = 55, icon = 999, spellID = 10438 }
+	M.FireEvent("PLAYER_TOTEM_UPDATE", 1)
+	tick()
+	check(frt.state.active and frt.state.expiration == 155 and frt.state.texture == 999 and frt.slot:IsShown(), "shown while its totem stands (another rank)")
+	check(frt.slot.timeText:GetText() == "45", "the timer is the totem's remaining life")
+	check(not art.state.active, "another element's icon stays hidden")
+	M.totems[1].spellID = nil
+	M.totems[1].name = "Magma Totem IV"
+	M.FireEvent("PLAYER_TOTEM_UPDATE", 1)
+	tick()
+	check(frt.state.active, "matched by the totem's name without its rank")
+	M.totems[1] = nil
+	M.totems[4] = { name = "Windfury Totem III", start = 105, duration = 300, icon = 998, spellID = 10614 }
+	M.FireEvent("PLAYER_TOTEM_UPDATE", 1)
+	M.FireEvent("PLAYER_TOTEM_UPDATE", 4)
+	tick()
+	check(not frt.state.active and not frt.slot:IsShown() and art.state.active and art.state.expiration == 405, "the totem gone: hidden; the air totem in its own slot")
+	M.now = 406
+	ns.Tracker:MarkAll()
+	tick()
+	check(not art.state.active, "a totem past its time is not shown")
+
+	-- Hidden totem details: the slot keeps the totem it was seen with, a new one is named by the cast.
+	M.totems, M.now = {}, 200
+	M.totems[1] = { name = "Searing Totem VI", start = 200, duration = 55, icon = 999, spellID = 10438 }
+	M.FireEvent("PLAYER_TOTEM_UPDATE", 1)
+	tick()
+	M.totemSecret, M.secret, M.now = true, true, 210
+	tick()
+	check(frt.state.active and frt.state.durationObject and frt.state.texture == 999 and frt.slot:IsShown(), "a totem seen before the details hid stays shown")
+	frt.slot.__scripts.OnUpdate(frt.slot, 1)
+	local text = frt.slot.timeText:GetText()
+	check(type(text) == "table" and text.__secret and text.text == "45", "its timer comes from the slot's duration object")
+
+	M.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-1", 8190)
+	M.totems[1] = { name = "Magma Totem IV", start = 210, duration = 20, icon = 997, spellID = 10587 }
+	M.now = 210.1
+	M.FireEvent("PLAYER_TOTEM_UPDATE", 1)
+	tick()
+	check(frt.state.active and frt.state.texture == 1000 + 8190 and ns.Tracker.totems.owners[1].id == 8190, "a totem cast while hidden is named by the cast")
+
+	M.now = 230
+	M.totems[4] = { name = "Windfury Totem III", start = 230, duration = 300, icon = 998, spellID = 10614 }
+	M.FireEvent("PLAYER_TOTEM_UPDATE", 4)
+	tick()
+	check(not art.state.active, "a slot that fills with no cast names no totem")
+	M.now = 230.3
+	M.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-2", 8512)
+	tick()
+	check(art.state.active and art.state.durationObject, "a cast right after the slot filled names it")
+	M.now = 240
+	M.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-3", 172)
+	check(ns.Tracker.totems.cast.id == 8512, "casts of other spells are ignored")
+
+	M.totems[1] = nil
+	M.FireEvent("PLAYER_TOTEM_UPDATE", 1)
+	tick()
+	check(not frt.state.active and not frt.slot:IsShown() and ns.Tracker.totems.owners[1] == nil, "an emptied slot is seen while hidden")
+
+	M.totemSecret, M.secret, M.now = false, false, 100
+	M.totems = {}
+	table.remove(ns.profile.icons)
+	table.remove(ns.profile.icons)
+	ns:RefreshAll()
+	check(not castFrame.__events.UNIT_SPELLCAST_SUCCEEDED, "no totem icons: casts are not watched")
 end
 
 -- Serializer ------------------------------------------------------------------
@@ -881,6 +1024,28 @@ addBox:SetText("Immolate")
 addBox.__scripts.OnEnterPressed(addBox)
 check(#ns.profile.icons == count + 1 and ns.profile.icons[count + 1].spells[1] == 348, "add icon by name")
 check(ns.profile.icons[count + 1].unit == "target", "harmful spell defaults to target")
+O.selectedIcon = ns.profile.icons[count + 1]
+O:RefreshIcons()
+check(not editor.totem:GetChecked() and editor.unit:IsEnabled(), "an aura icon: the totem box is clear")
+editor.totem:SetChecked(true)
+editor.totem.__scripts.OnClick(editor.totem)
+check(O.selectedIcon.track == "totem" and editor.totem:GetChecked() and not editor.cooldown:GetChecked(), "the totem box makes a totem icon")
+check(not editor.unit:IsEnabled() and not editor.filter:IsEnabled() and not editor.spellList.__rows[1].source:IsEnabled(), "unit, aura type and source do not apply to totems")
+check(ns.Tracker:CombatStatus(O.selectedIcon) == "totem", "the icon tracks the totem")
+editor.cooldown:SetChecked(true)
+editor.cooldown.__scripts.OnClick(editor.cooldown)
+check(O.selectedIcon.track == "cooldown" and not editor.totem:GetChecked(), "one kind at a time")
+editor.totem:SetChecked(false)
+editor.cooldown:SetChecked(false)
+editor.cooldown.__scripts.OnClick(editor.cooldown)
+check(O.selectedIcon.track == "aura" and editor.unit:IsEnabled(), "and back to an aura")
+M.spells[8075] = { name = "Strength of Earth Totem" }
+M.spells[999555] = { name = "Strength of Earth Totem" }
+addBox:SetText("999555")
+addBox.__scripts.OnEnterPressed(addBox)
+check(#ns.profile.icons == count + 2 and ns.profile.icons[count + 2].track == "totem", "a totem spell (another rank of a preset totem) is added as a totem icon")
+table.remove(ns.profile.icons)
+ns:RefreshAll()
 O.selectedIcon = ns.profile.icons[count + 1]
 for _, child in ipairs(page.__children) do
 	if child.__kind == "Button" and child.__text == ns.L["Delete"] then child.__scripts.OnClick() end

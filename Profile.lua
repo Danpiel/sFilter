@@ -194,7 +194,7 @@ end
 
 function Profile.CreateDefault(gameKey, class)
 	return Profile.Sanitize({
-		groups = ns.Defaults.Groups(),
+		groups = ns.Defaults.ClassGroups(gameKey, class),
 		icons = ns.Defaults.Icons(gameKey, class),
 	})
 end
@@ -260,6 +260,9 @@ function Profile.CreateFromLegacy(gameKey, class, legacyGroups)
 		if group then
 			-- Presets may have grown; keep every slot of a default group in one row.
 			group.perRow = math.max(group.perRow, default.perRow)
+		else
+			-- A default group DSFilter did not have (the shaman totems).
+			groups[#groups + 1] = default
 		end
 	end
 	return Profile.Sanitize({ groups = groups, icons = profile.icons })
@@ -268,7 +271,7 @@ end
 -- Passive auras (talent and rune effects the player cannot react to) that earlier presets
 -- contained. Revision 2 strips them from saved profiles; an icon left without spells goes away,
 -- so a shared icon such as "Ignite, Living Bomb" keeps its active part.
-local PROFILE_REVISION = 7
+local PROFILE_REVISION = 8
 
 local CONSECRATION_DEBUFF = {
 	group = "debuff", track = "aura", unit = "target", filter = "HARMFUL", anySource = {},
@@ -342,6 +345,32 @@ local function ApplyPresetSources(profile, gameKey, class)
 	end
 end
 
+-- Revision 8: groups a class got later (Forever shamans: "Totems") are added with their preset
+-- icons, if the profile has room for another group. A profile that already has such a group
+-- keeps it as it is.
+local function AddClassGroups(profile, gameKey, class)
+	local extra = ns.Defaults.ExtraGroups(gameKey, class)
+	if #extra == 0 then
+		return
+	end
+	local usedKeys = {}
+	for _, group in ipairs(profile.groups) do
+		usedKeys[group.key] = true
+	end
+	for _, default in ipairs(extra) do
+		if not usedKeys[default.key] and #profile.groups < LIMITS.groups then
+			profile.groups[#profile.groups + 1] = SanitizeGroup(default, #profile.groups + 1, usedKeys)
+			for _, preset in ipairs(ns.Defaults.Icons(gameKey, class)) do
+				if preset.group == default.key and #profile.icons < LIMITS.icons then
+					preset.track = preset.track or "aura"
+					preset.disabled = false
+					profile.icons[#profile.icons + 1] = preset
+				end
+			end
+		end
+	end
+end
+
 local REMOVED_PASSIVE_IDS = {
 	6150, 12579, 12654, 12966, 14143, 15258, 15271, 16177, 16246, 16257, 16886, 17794, 19615,
 	20050, 20128, 32390, 51714, 53365, 194879, 196741, 262115, 316220, 325092, 384267, 390978,
@@ -389,6 +418,9 @@ function Profile.Migrate(profile, revision, gameKey, class)
 	end
 	if revision < 6 then
 		ApplyPresetSources(profile, gameKey, class)
+	end
+	if revision < 8 then
+		AddClassGroups(profile, gameKey, class)
 	end
 	return PROFILE_REVISION
 end
@@ -475,7 +507,7 @@ function Profile.DeleteGroup(profile, key)
 end
 
 function Profile.ResetGroupPosition(group)
-	for _, default in ipairs(ns.Defaults.Groups()) do
+	for _, default in ipairs(ns.Defaults.ClassGroups(ns.gameKey, ns.playerClass)) do
 		if default.key == group.key then
 			group.x, group.y = default.x, default.y
 			return

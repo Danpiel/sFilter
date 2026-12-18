@@ -501,6 +501,33 @@ function M.Install(env)
 			end
 		end,
 	}
+	-- Totems: M.totems[slot] = { name =, start =, duration =, icon =, spellID = }. With M.totemSecret
+	-- GetTotemInfo answers only secrets; GetTotemDuration still hands out the slot's timer, which
+	-- formats its text secretly and says whether it is zero.
+	M.totems = {}
+	M.totemSecret = false
+	env.MAX_TOTEMS = 4
+	env.GetTotemInfo = function(slot)
+		if M.totemSecret then
+			local s = { __secret = true }
+			return s, s, s, s, s, s, s
+		end
+		local t = M.totems[slot]
+		if not t then return false, "", 0, 0, "", 1, 0 end
+		return true, t.name, t.start, t.duration, t.icon, 1, t.spellID
+	end
+	env.GetTotemDuration = function(slot)
+		local object = {}
+		local function remaining()
+			local t = M.totems[slot]
+			return t and math.max(0, t.start + t.duration - (M.now or 100)) or 0
+		end
+		function object:IsZero() return remaining() == 0 end
+		function object:EvaluateRemainingDuration(curve) return curve:Evaluate(remaining()) end
+		function object:FormatRemainingDuration() return { __secret = true, text = tostring(math.floor(remaining())) } end
+		return object
+	end
+
 	env.UnitExists = function(unit) return unit == "player" or unit == "target" or (unit == "pet" and M.hasPet) end
 	env.UnitClass = function() return "Warlock", "WARLOCK" end
 

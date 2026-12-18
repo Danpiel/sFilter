@@ -22,6 +22,30 @@ function Defaults.Groups()
 	}
 end
 
+-- Groups some classes get on top of the common ones (game -> class -> groups): Forever shamans
+-- keep their totems in a row above the defensives.
+local CLASS_GROUPS = {
+	forever = {
+		SHAMAN = {
+			{ key = "totem", name = L["Totems"], x = 116, y = 90, size = 32, spacing = 5, perRow = 6, grow = "RIGHT", wrap = "DOWN" },
+		},
+	},
+}
+
+function Defaults.ExtraGroups(gameKey, class)
+	local groups = CLASS_GROUPS[gameKey] and CLASS_GROUPS[gameKey][class]
+	return groups and ns.CopyTable(groups) or {}
+end
+
+-- The default groups of a class: the common ones, then the class's own.
+function Defaults.ClassGroups(gameKey, class)
+	local groups = Defaults.Groups()
+	for _, group in ipairs(Defaults.ExtraGroups(gameKey, class)) do
+		groups[#groups + 1] = group
+	end
+	return groups
+end
+
 -- Whose auras count is set per spell and can be switched in the icon editor. By default a spell
 -- counts only when you or your pet cast it. ANY{ ... } marks spells whose auras count from anyone;
 -- it wraps the whole list or a part of it, e.g. { 2818, ANY{ 13218 } }.
@@ -77,6 +101,13 @@ end
 local function CD(group, slot, spells)
 	local icon = Icon(group, slot, "player", "HELPFUL", spells)
 	icon.track = "cooldown"
+	return icon
+end
+
+-- Shown while one of the totems stands, with the totem's remaining life.
+local function T(group, slot, spells)
+	local icon = Icon(group, slot, "player", "HELPFUL", spells)
+	icon.track = "totem"
 	return icon
 end
 
@@ -239,6 +270,34 @@ forever.SHAMAN = {
 	D("debuff", 3, { 17364 }),                                  -- Stormstrike
 	B("proc", 1, { 408505 }),                                   -- Maelstrom Weapon
 	B("proc", 3, { 16188, 432041 }),                            -- Nature's Swiftness, Tidal Waves
+	-- Totems: one icon per element (each has its own totem slot), every totem of it in all ranks.
+	T("totem", 1, {
+		3599, 6363, 6364, 6365, 10437, 10438,                   -- Searing Totem
+		8190, 10585, 10586, 10587,                              -- Magma Totem
+		8227, 8249, 10526, 16387,                               -- Flametongue Totem
+		8181, 10478, 10479,                                     -- Frost Resistance Totem
+	}),
+	T("totem", 2, {
+		8075, 8160, 8161, 10442, 25361,                         -- Strength of Earth Totem
+		8071, 8154, 8155, 10406, 10407, 10408,                  -- Stoneskin Totem
+		5730, 6390, 6391, 6392, 10427, 10428,                   -- Stoneclaw Totem
+		2484, 8143, 425874,                                     -- Earthbind, Tremor, Decoy Totem
+	}),
+	T("totem", 3, {
+		5675, 10495, 10496, 10497,                              -- Mana Spring Totem
+		5394, 6375, 6377, 10462, 10463,                         -- Healing Stream Totem
+		16190, 17354, 17359, 1325256,                           -- Mana Tide Totem
+		8166, 8170,                                             -- Poison Cleansing, Disease Cleansing Totem
+		8184, 10537, 10538,                                     -- Fire Resistance Totem
+	}),
+	T("totem", 4, {
+		8512, 10613, 10614,                                     -- Windfury Totem
+		8835, 10627, 25359,                                     -- Grace of Air Totem
+		8177,                                                   -- Grounding Totem
+		10595, 10600, 10601,                                    -- Nature Resistance Totem
+		15107, 15111, 15112,                                    -- Windwall Totem
+		6495,                                                   -- Sentry Totem
+	}),
 }
 
 forever.PALADIN = {
@@ -492,4 +551,36 @@ Defaults.presets = {
 function Defaults.Icons(gameKey, class)
 	local preset = Defaults.presets[gameKey] and Defaults.presets[gameKey][class]
 	return preset and ns.CopyTable(preset) or {}
+end
+
+-- Whether a spell summons a totem of the presets (any rank, by name): an icon added for it in the
+-- settings tracks the totem.
+local totemIds
+function Defaults.IsTotemSpell(spellID)
+	if not totemIds then
+		totemIds = {}
+		for _, classes in pairs(Defaults.presets) do
+			for _, icons in pairs(classes) do
+				for _, icon in ipairs(icons) do
+					if icon.track == "totem" then
+						for _, id in ipairs(icon.spells) do
+							totemIds[id] = true
+						end
+					end
+				end
+			end
+		end
+	end
+	if totemIds[spellID] then
+		return true
+	end
+	local name = ns.GetSpellNameAndIcon(spellID)
+	if name then
+		for id in pairs(totemIds) do
+			if ns.GetSpellNameAndIcon(id) == name then
+				return true
+			end
+		end
+	end
+	return false
 end
