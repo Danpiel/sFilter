@@ -1,8 +1,9 @@
--- Settings window: icons, groups, profile export/import and Cooldown Manager status.
+-- Settings: icons, groups, profile export/import and Cooldown Manager status.
 -- Built from stock Blizzard templates; Skin.lua restyles every widget in the settings style the
--- player picks (Blizzard, flat, EllesmereUI or ElvUI). In the EllesmereUI style the same pages
--- are shown inside EllesmereUI's settings panel instead (Ellesmere.lua); this window then opens
--- only where that panel cannot.
+-- player picks (Blizzard, flat, EllesmereUI or ElvUI). The pages open on sFilter's page of the
+-- settings window Danpiel's addons share (/daddons, LibForeverUI), as tabs there; where the
+-- EllesmereUI style was chosen, inside EllesmereUI's settings panel (Ellesmere.lua). Neither opens
+-- in combat: then sFilter's own window takes them.
 
 local _, ns = ...
 local L = ns.L
@@ -287,22 +288,6 @@ end
 
 function Options:Init()
 	self.page = "icons"
-
-	-- Entry in the game's Options > AddOns list that opens this window.
-	if Settings and Settings.RegisterCanvasLayoutCategory then
-		local panel = CreateFrame("Frame")
-		local title = Header(panel, "sFilter")
-		title:SetPoint("TOPLEFT", 16, -16)
-		local open = Button(panel, L["Open settings"], 180, function()
-			if SettingsPanel and SettingsPanel:IsShown() then
-				HideUIPanel(SettingsPanel)
-			end
-			Options:Show()
-		end)
-		open:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -12)
-		local category = Settings.RegisterCanvasLayoutCategory(panel, "sFilter")
-		Settings.RegisterAddOnCategory(category)
-	end
 end
 
 function Options:Create()
@@ -476,8 +461,8 @@ function Options:AttachPage(page, host)
 	end
 end
 
--- Opens the settings: inside EllesmereUI's panel when it is installed and can open (not in
--- combat), otherwise in this window.
+-- Opens the settings: inside EllesmereUI's panel where its style was chosen, else on sFilter's page
+-- of the shared settings window; in combat, when neither opens, in this window.
 function Options:Show(page, groupKey)
 	if page then
 		self.page = page
@@ -485,11 +470,60 @@ function Options:Show(page, groupKey)
 	if groupKey then
 		self.selectedGroup = groupKey
 	end
-	if ns.Ellesmere and ns.Ellesmere:Open(self.page) then
+	if ns.db.settings.optionsStyle == "ellesmere" and ns.Ellesmere and ns.Ellesmere:Open(self.page) then
 		return
+	end
+	local ui = ns.ForeverUI
+	if ui and not InCombatLockdown() then
+		ui:Menu("sFilter")
+		if ui.frame and ui.frame:IsShown() and ui.active == "sFilter" then
+			return
+		end
 	end
 	self:ShowStandalone()
 end
+
+-- sFilter's page of the shared settings window: its pages as tabs, the page under them, and the
+-- profile line, the style menu and the unlock button under the page.
+local SHARED_TABS_H, SHARED_FOOTER_H = 30, 28
+function Options:ShowShared(host)
+	self:Create()
+	if self.frame:IsShown() then
+		self.frame:Hide()
+	end
+	local shared = host.sFilter
+	if not shared then
+		local items = {}
+		for _, name in ipairs(PAGES) do
+			items[#items + 1] = { name, Options.PAGE_TITLES[name] }
+		end
+		local tabs = ns.ForeverUI:Tabs(host, items, function(name)
+			Options.page = name
+			Options:ShowShared(host)
+		end)
+		tabs.frame:SetPoint("TOPLEFT", 0, 0)
+		tabs.frame:SetPoint("TOPRIGHT", 0, 0)
+		local body = CreateFrame("Frame", nil, host)
+		body:SetPoint("TOPLEFT", 0, -(SHARED_TABS_H + 10))
+		body:SetSize(Options.PAGE_WIDTH, Options.PAGE_HEIGHT)
+		local unlock = self:CreateUnlockButton(host)
+		unlock:SetPoint("BOTTOMRIGHT", 0, 0)
+		local style = self:CreateStyleDropdown(host)
+		style:SetPoint("RIGHT", unlock, "LEFT", -8, 0)
+		local profile = self:CreateProfileText(host)
+		profile:SetPoint("BOTTOMLEFT", 2, 7)
+		shared = { tabs = tabs, body = body }
+		host.sFilter = shared
+	end
+	shared.tabs:Select(self.page)
+	for name, container in pairs(self.pages) do
+		if name ~= self.page and container:GetParent() == shared.body then
+			container:Hide()
+		end
+	end
+	self:ShowEmbedded(self.page, shared.body)
+end
+Options.SHARED_HEIGHT = SHARED_TABS_H + 10 + Options.PAGE_HEIGHT + 10 + SHARED_FOOTER_H
 
 function Options:ShowStandalone(page)
 	self:Create()
@@ -530,8 +564,11 @@ function Options:IsOpen()
 end
 
 function Options:Toggle()
+	local ui = ns.ForeverUI
 	if self.frame and self.frame:IsShown() then
 		self.frame:Hide()
+	elseif ui and ui.frame and ui.frame:IsShown() and ui.active == "sFilter" then
+		ui.frame:Hide()
 	else
 		self:Show()
 	end
@@ -1325,4 +1362,11 @@ function Options:RefreshCDM()
 		text[#text + 1] = GREY .. L["Not available in the Cooldown Manager, shown out of combat only:"] .. "|r\n" .. table.concat(outOfCombat, ", ")
 	end
 	self.cdmMissing:SetText(table.concat(text, "\n\n"))
+end
+
+-- sFilter in the settings window Danpiel's addons share (/daddons).
+if ns.ForeverUI then
+	ns.ForeverUI:Register("sFilter", "sFilter", function(host)
+		Options:ShowShared(host)
+	end, { width = Options.PAGE_WIDTH, height = Options.SHARED_HEIGHT, subtitle = ns.version, icon = "spell_nature_faeriefire" })
 end

@@ -13,6 +13,7 @@
 ## AddonCompartmentFuncOnEnter: sFilter_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: sFilter_OnAddonCompartmentLeave
 
+LibForeverUI.lua
 Locales.lua
 Core.lua
 Serializer.lua

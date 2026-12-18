@@ -21,7 +21,9 @@ local DEFAULT_TEXCOORD = { 0.07, 0.93, 0.07, 0.93 }
 local FLAT = "Interface\\Buttons\\WHITE8X8"
 
 -- EllesmereUI's look, from its STYLE constants: near-black warm panels, white borders and text at
--- low alpha. Colors are { r, g, b, a }.
+-- low alpha. Colors are { r, g, b, a }. With LibForeverUI (the settings window Danpiel's addons
+-- share) its colors are used, so sFilter's pages match the others there; sFilter's own inner panels,
+-- bands and selection stay.
 local STYLE = {
 	window = { 0.069, 0.058, 0.047, 0.96 },
 	windowBorder = { 1, 1, 1, 0.08 },
@@ -45,6 +47,14 @@ local STYLE = {
 	thumb = { 1, 1, 1, 0.25 },
 	selected = { 1, 1, 1, 0.05 },
 }
+local OWN = { panel = true, band = true, selected = true }
+if ns.ForeverUI and ns.ForeverUI.style then
+	for key in pairs(STYLE) do
+		if not OWN[key] and ns.ForeverUI.style[key] then
+			STYLE[key] = ns.ForeverUI.style[key]
+		end
+	end
+end
 
 -- Text alpha per button state; the game swaps a button's font object on hover and when it is
 -- disabled, so the colors live in font objects. A selected sidebar entry is a disabled button.

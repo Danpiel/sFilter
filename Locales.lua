@@ -100,7 +100,6 @@ local R = {
 	["Only group positions and look will be replaced, your icons stay."] = "Будут заменены только положение и вид групп, ваши иконки останутся.",
 	["Opacity, %"] = "Непрозрачность, %",
 	["Open Cooldown Manager (/cdm)"] = "Открыть Cooldown Manager (/cdm)",
-	["Open settings"] = "Открыть настройки",
 	["Pet"] = "Питомец",
 	["Pin this group (cannot be dragged)"] = "Закрепить группу (нельзя перетащить)",
 	["Pin this group"] = "Закрепить группу",

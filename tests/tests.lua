@@ -111,7 +111,7 @@ for line in io.lines(ADDON_DIR .. "/sFilter.toc") do
 		files[#files + 1] = line:gsub("%s+$", "")
 	end
 end
-check(#files == 12, "toc lists 12 lua files")
+check(#files == 13 and files[1] == "LibForeverUI.lua", "toc lists 13 lua files, the shared settings library first")
 for _, file in ipairs(files) do
 	local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
 	chunk("sFilter", ns)
@@ -211,6 +211,11 @@ if SCENARIO == "ellesmere" then
 	check(ns.Skin:GetFont() == STANDARD_TEXT_FONT, "Russian client keeps the game font")
 
 	SlashCmdList.SFILTER("")
+	check(ns.ForeverUI.frame:IsShown() and ns.ForeverUI.active == "sFilter", "/sf opens the shared settings window by default")
+	ns.ForeverUI.frame:Hide()
+	-- the EllesmereUI style chosen: /sf opens EllesmereUI's panel
+	ns.db.settings.optionsStyle = "ellesmere"
+	SlashCmdList.SFILTER("")
 	local host = ns.Ellesmere.hosts.icons
 	check(eui.active == ns.L["Icons"] and not (O.frame and O.frame:IsShown()), "/sf opens sFilter inside EllesmereUI's panel")
 	check(host and host.__scale == 1.25 and O.pages.icons:GetParent() == host.body and O.pages.icons:IsVisible(), "icons page shown in its tab")
@@ -227,7 +232,8 @@ if SCENARIO == "ellesmere" then
 	check(eui.active == ns.L["Groups"] and O.pages.groups:GetParent() == groupsHost.body and O.selectedGroup == "proc", "group settings open on their tab")
 	check(#O.groupList.__rows == #ns.profile.groups, "group list filled inside EllesmereUI")
 	ns:SetUnlocked(true)
-	local following = #O.unlockButtons == 3
+	-- (sFilter's window, the shared window's page and two EllesmereUI tabs)
+	local following = #O.unlockButtons == 4
 	for _, button in ipairs(O.unlockButtons) do
 		following = following and button:GetText() == ns.L["Lock groups"]
 	end
@@ -265,8 +271,10 @@ if SCENARIO == "ellesmere" then
 	check(ns.Skin.style == "flat" and not ns.Ellesmere:IsActive(), "flat style keeps sFilter out of EllesmereUI's panel")
 	eui.panel:Hide()
 	O:Show("icons")
-	check(O.frame:IsShown() and O.pages.icons:GetParent() == O.frame and O.embedded == nil, "/sf opens sFilter's own window in the flat style")
-	O.frame:Hide()
+	local ui = ns.ForeverUI
+	check(ui.frame:IsShown() and ui.active == "sFilter" and O.pages.icons:GetParent() == ui.frame.hosts.sFilter.sFilter.body,
+		"/sf opens the shared settings window in the flat style")
+	ui.frame:Hide()
 	ns.db.settings.optionsStyle = nil
 	ns.Skin:Init()
 	ns.Ellesmere:Init()
@@ -813,7 +821,19 @@ check(not debuffFrame.mover:IsShown() and not D.grid:IsShown(), "lock hides move
 
 -- Settings window ------------------------------------------------------------
 local O = ns.Options
+-- /sf: sFilter's page of the settings window Danpiel's addons share, its pages as tabs
 O:Show("icons")
+local ui = ns.ForeverUI
+local shared = ui.frame and ui.frame.hosts.sFilter and ui.frame.hosts.sFilter.sFilter
+check(ui.frame:IsShown() and ui.active == "sFilter" and shared and O.pages.icons:GetParent() == shared.body
+	and O.pages.icons:IsVisible(), "the settings on sFilter's page of the shared window, the icons tab")
+check(#shared.tabs.buttons == 4 and shared.tabs.buttons[1].chosen, "a tab per page, the open one marked")
+shared.tabs.buttons[2].__scripts.OnClick(shared.tabs.buttons[2])
+check(O.page == "groups" and O.pages.groups:IsVisible() and not O.pages.icons:IsShown() and shared.tabs.buttons[2].chosen, "a tab: its page")
+shared.tabs.buttons[1].__scripts.OnClick(shared.tabs.buttons[1])
+ui.frame:Hide()
+-- sFilter's own window (where the shared one doesn't open: in combat), with its sidebar
+O:ShowStandalone("icons")
 check(O.frame:IsShown(), "options shown")
 if SCENARIO == "elvui" then
 	check(not O.unlockButton.sfFlat and not O.navButtons.icons.navMark, "ElvUI skins the window, not the EllesmereUI style")
