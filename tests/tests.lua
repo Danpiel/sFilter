@@ -111,7 +111,7 @@ for line in io.lines(ADDON_DIR .. "/sFilter.toc") do
 		files[#files + 1] = line:gsub("%s+$", "")
 	end
 end
-check(#files == 13 and files[1] == "LibForeverUI.lua", "toc lists 13 lua files, the shared settings library first")
+check(#files == 13 and files[1] == "LibDanpielUI.lua", "toc lists 13 lua files, the shared settings library first")
 for _, file in ipairs(files) do
 	local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
 	chunk("sFilter", ns)
@@ -212,8 +212,8 @@ if SCENARIO == "ellesmere" then
 	check(ns.Skin:GetFont() == STANDARD_TEXT_FONT, "Russian client keeps the game font")
 
 	SlashCmdList.SFILTER("")
-	check(ns.ForeverUI.frame:IsShown() and ns.ForeverUI.active == "sFilter", "/sf opens the shared settings window by default")
-	ns.ForeverUI.frame:Hide()
+	check(ns.DanpielUI.frame:IsShown() and ns.DanpielUI.active == "sFilter", "/sf opens the shared settings window by default")
+	ns.DanpielUI.frame:Hide()
 	-- the EllesmereUI style chosen: /sf opens EllesmereUI's panel
 	ns.db.settings.optionsStyle = "ellesmere"
 	SlashCmdList.SFILTER("")
@@ -272,7 +272,7 @@ if SCENARIO == "ellesmere" then
 	check(ns.Skin.style == "flat" and not ns.Ellesmere:IsActive(), "flat style keeps sFilter out of EllesmereUI's panel")
 	eui.panel:Hide()
 	O:Show("icons")
-	local ui = ns.ForeverUI
+	local ui = ns.DanpielUI
 	check(ui.frame:IsShown() and ui.active == "sFilter" and O.pages.icons:GetParent() == ui.frame.hosts.sFilter.sFilter.body,
 		"/sf opens the shared settings window in the flat style")
 	ui.frame:Hide()
@@ -966,7 +966,7 @@ check(not debuffFrame.mover:IsShown() and not D.grid:IsShown(), "lock hides move
 local O = ns.Options
 -- /sf: sFilter's page of the settings window Danpiel's addons share, its pages as tabs
 O:Show("icons")
-local ui = ns.ForeverUI
+local ui = ns.DanpielUI
 local shared = ui.frame and ui.frame.hosts.sFilter and ui.frame.hosts.sFilter.sFilter
 check(ui.frame:IsShown() and ui.active == "sFilter" and shared and O.pages.icons:GetParent() == shared.body
 	and O.pages.icons:IsVisible(), "the settings on sFilter's page of the shared window, the icons tab")

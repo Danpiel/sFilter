@@ -1,7 +1,7 @@
 -- Settings: icons, groups, profile export/import and Cooldown Manager status.
 -- Built from stock Blizzard templates; Skin.lua restyles every widget in the settings style the
 -- player picks (Blizzard, flat, EllesmereUI or ElvUI). The pages open on sFilter's page of the
--- settings window Danpiel's addons share (/daddons, LibForeverUI), as tabs there; where the
+-- settings window Danpiel's addons share (/daddons, LibDanpielUI), as tabs there; where the
 -- EllesmereUI style was chosen, inside EllesmereUI's settings panel (Ellesmere.lua). Neither opens
 -- in combat: then sFilter's own window takes them.
 
@@ -473,7 +473,7 @@ function Options:Show(page, groupKey)
 	if ns.db.settings.optionsStyle == "ellesmere" and ns.Ellesmere and ns.Ellesmere:Open(self.page) then
 		return
 	end
-	local ui = ns.ForeverUI
+	local ui = ns.DanpielUI
 	if ui and not InCombatLockdown() then
 		ui:Menu("sFilter")
 		if ui.frame and ui.frame:IsShown() and ui.active == "sFilter" then
@@ -497,7 +497,7 @@ function Options:ShowShared(host)
 		for _, name in ipairs(PAGES) do
 			items[#items + 1] = { name, Options.PAGE_TITLES[name] }
 		end
-		local tabs = ns.ForeverUI:Tabs(host, items, function(name)
+		local tabs = ns.DanpielUI:Tabs(host, items, function(name)
 			Options.page = name
 			Options:ShowShared(host)
 		end)
@@ -564,7 +564,7 @@ function Options:IsOpen()
 end
 
 function Options:Toggle()
-	local ui = ns.ForeverUI
+	local ui = ns.DanpielUI
 	if self.frame and self.frame:IsShown() then
 		self.frame:Hide()
 	elseif ui and ui.frame and ui.frame:IsShown() and ui.active == "sFilter" then
@@ -1372,8 +1372,8 @@ function Options:RefreshCDM()
 end
 
 -- sFilter in the settings window Danpiel's addons share (/daddons).
-if ns.ForeverUI then
-	ns.ForeverUI:Register("sFilter", "sFilter", function(host)
+if ns.DanpielUI then
+	ns.DanpielUI:Register("sFilter", "sFilter", function(host)
 		Options:ShowShared(host)
 	end, { width = Options.PAGE_WIDTH, height = Options.SHARED_HEIGHT, subtitle = ns.version, icon = "spell_nature_faeriefire" })
 end

@@ -1,4 +1,4 @@
--- LibForeverUI 2.0: one settings window for Danpiel's addons (/daddons), in EllesmereUI's look:
+-- LibDanpielUI 2.0: one settings window for Danpiel's addons (/daddons), in EllesmereUI's look:
 -- its dark warm panels, borders and text in white at partial alpha, its accent (the live one when
 -- EllesmereUI is loaded, else its default for the client) and square switches.
 --
@@ -17,10 +17,13 @@
 --   UI:Tabs(parent, items, onSelect)         a row of tabs (tabs:Select(key), tabs.frame)
 --   UI:Rows(host, items[, note])             a page of rows (items: title, on or value, run)
 local _, ns = ...
-local UI = _G.LibForeverUI_1 or {}
+-- (LibForeverUI before the rename: an addon still carrying a copy of that name finds the same table, so the
+-- window stays one, and that older copy steps aside for this one)
+local UI = _G.LibDanpielUI_1 or _G.LibForeverUI_1 or {}
+_G.LibDanpielUI_1 = UI
 _G.LibForeverUI_1 = UI
-ns.ForeverUI = UI
-local MINOR = 4
+ns.DanpielUI = UI
+local MINOR = 5
 if (UI.minor or 0) >= MINOR then return end
 UI.minor = MINOR
 UI.actions = UI.actions or {}
@@ -564,7 +567,7 @@ local function NavButton(parent)
 end
 
 local function Window()
-	local f = CreateFrame("Frame", "LibForeverUI1Menu", UIParent)
+	local f = CreateFrame("Frame", "LibDanpielUI1Menu", UIParent)
 	f:SetPoint("CENTER")
 	f:SetFrameStrata("DIALOG")
 	Try(f, "SetToplevel", true)

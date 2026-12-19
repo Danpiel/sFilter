@@ -1,5 +1,12 @@
 # sFilter changelog
 
+## 10.5.1
+
+- The shared settings window's library is now called LibDanpielUI (it was LibForeverUI). Nothing else
+  changes; an addon still carrying the old copy shares the same window.
+
+The `.toc` lists a new file, `LibDanpielUI.lua`: restart the game after updating, `/reload` is not enough.
+
 ## 10.5.0
 
 - **Totem timers.** An icon can track totems: it shows while one of its totems stands, and its timer is the totem's remaining life, with the usual fade and expiry flash. Tick "Show while the totem stands (totem timer)" in the icon editor; a totem spell added to the icon list gets it by itself. Ranks are recognised by spell ID and by name.

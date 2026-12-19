@@ -21,7 +21,7 @@ local DEFAULT_TEXCOORD = { 0.07, 0.93, 0.07, 0.93 }
 local FLAT = "Interface\\Buttons\\WHITE8X8"
 
 -- EllesmereUI's look, from its STYLE constants: near-black warm panels, white borders and text at
--- low alpha. Colors are { r, g, b, a }. With LibForeverUI (the settings window Danpiel's addons
+-- low alpha. Colors are { r, g, b, a }. With LibDanpielUI (the settings window Danpiel's addons
 -- share) its colors are used, so sFilter's pages match the others there; sFilter's own inner panels,
 -- bands and selection stay.
 local STYLE = {
@@ -48,10 +48,10 @@ local STYLE = {
 	selected = { 1, 1, 1, 0.05 },
 }
 local OWN = { panel = true, band = true, selected = true }
-if ns.ForeverUI and ns.ForeverUI.style then
+if ns.DanpielUI and ns.DanpielUI.style then
 	for key in pairs(STYLE) do
-		if not OWN[key] and ns.ForeverUI.style[key] then
-			STYLE[key] = ns.ForeverUI.style[key]
+		if not OWN[key] and ns.DanpielUI.style[key] then
+			STYLE[key] = ns.DanpielUI.style[key]
 		end
 	end
 end
