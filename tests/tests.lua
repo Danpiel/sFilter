@@ -308,9 +308,9 @@ if SCENARIO == "legacy" then
 	-- Aura matching out of combat ------------------------------------------
 	M.auras.target = {
 		{ spellId = 6222, name = "Corruption", icon = 136118, applications = 0, duration = 18, expirationTime = 100, isHelpful = false, sourceUnit = "player", isFromPlayerOrPlayerPet = true },
-		{ spellId = 440892, name = "Curse of the Elements", icon = 1, applications = 0, duration = 300, expirationTime = 400, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = false },
-		{ spellId = 5782, name = "Fear", icon = 4, applications = 0, duration = 10, expirationTime = 95, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = false },
-		{ spellId = 348, name = "Immolate", icon = 2, applications = 0, duration = 15, expirationTime = 50, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = false },
+		{ spellId = 440892, name = "Curse of the Elements", icon = 1, applications = 0, duration = 300, expirationTime = 400, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = true },
+		{ spellId = 5782, name = "Fear", icon = 4, applications = 0, duration = 10, expirationTime = 95, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = true },
+		{ spellId = 348, name = "Immolate", icon = 2, applications = 0, duration = 15, expirationTime = 50, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = true },
 	}
 	M.auras.player = {
 		{ spellId = 17941, name = "Shadow Trance", icon = 3, applications = 3, duration = 10, expirationTime = 30, isHelpful = true, sourceUnit = "player", isFromPlayerOrPlayerPet = true },
@@ -361,6 +361,25 @@ if SCENARIO == "legacy" then
 	ns:RefreshAll()
 	check(RT[corruption].state.active, "secret: whitelisted spell readable")
 	check(ns.Tracker:CombatStatus(corruption) == "open", "status open for whitelisted")
+	-- Another warlock's copy comes first on the target: yours is found through the PLAYER filter.
+	local savedTarget = M.auras.target
+	local theirs = { spellId = 172, name = "Corruption", icon = 9, applications = 0, duration = 12, expirationTime = 70, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = true }
+	local yours = savedTarget[#savedTarget]
+	M.auras.target = { theirs, yours }
+	ns:RefreshAll()
+	check(RT[corruption].state.active and RT[corruption].state.expiration == 60, "secret: your corruption shown, not another player's copy")
+	M.auras.target = { theirs }
+	ns:RefreshAll()
+	check(not RT[corruption].state.active, "secret: another player's corruption alone not shown")
+	local byName = C_UnitAuras.GetAuraDataBySpellName
+	C_UnitAuras.GetAuraDataBySpellName = nil
+	ns:RefreshAll()
+	check(not RT[corruption].state.active, "secret, lookup by ID only: another player's corruption not shown")
+	M.auras.target = { yours }
+	ns:RefreshAll()
+	check(RT[corruption].state.active, "secret, lookup by ID only: yours shown")
+	C_UnitAuras.GetAuraDataBySpellName = byName
+	M.auras.target = savedTarget
 	M.secret = false
 	M.whitelist[172] = nil
 	table.remove(M.auras.target)
@@ -461,16 +480,17 @@ if SCENARIO == "forever" or SCENARIO == "elvui" then
 	check(button and button.__iconRegion and button.__cooldownRegion and button.__countRegion and button.__timeRegion, "sFilter parts bound to the Blizzard button")
 	check(button and button.__points[1] and button.__points[1][2] == RT[corruption].slot and button.__width == 32, "button placed over the sFilter slot")
 	local slot = slotOf(button)
-	check(slot and slot.filter == "HARMFUL" and slot.filters.isFromPlayerOrPlayerPet == true, "slot filter and mine flag")
+	-- "Yours" is the PLAYER token: the candidate flag isFromPlayerOrPlayerPet passes every player's aura.
+	check(slot and slot.filter == "HARMFUL|PLAYER" and slot.filters.isFromPlayerOrPlayerPet == nil, "mine slot: PLAYER token, no candidate flag")
 	check(slot and slot.filters.includeSpellIDs[172] and slot.filters.includeSpellIDs[25311], "spell list has the icon IDs and the known rank")
-	check(slotOf(N.assigned[fear][1]).filters.isFromPlayerOrPlayerPet == nil, "any-source icon has no mine flag")
-	check(slotOf(N.assigned[curses][1]).filters.isFromPlayerOrPlayerPet == true, "curse icon has the mine flag")
+	check(slotOf(N.assigned[fear][1]).filter == "HARMFUL", "any-source icon has no PLAYER token")
+	check(slotOf(N.assigned[curses][1]).filter == "HARMFUL|PLAYER", "curse icon counts only yours")
 
 	M.auras.target = {
 		{ spellId = 999001, name = "Corruption", icon = 136118, applications = 0, duration = 18, expirationTime = 100, isHelpful = false, sourceUnit = "player", isFromPlayerOrPlayerPet = true },
-		{ spellId = 440892, name = "Curse of the Elements", icon = 1, applications = 0, duration = 300, expirationTime = 400, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = false },
-		{ spellId = 5782, name = "Fear", icon = 4, applications = 0, duration = 10, expirationTime = 95, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = false },
-		{ spellId = 348, name = "Immolate", icon = 2, applications = 0, duration = 15, expirationTime = 50, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = false },
+		{ spellId = 440892, name = "Curse of the Elements", icon = 1, applications = 0, duration = 300, expirationTime = 400, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = true },
+		{ spellId = 5782, name = "Fear", icon = 4, applications = 0, duration = 10, expirationTime = 95, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = true },
+		{ spellId = 348, name = "Immolate", icon = 2, applications = 0, duration = 15, expirationTime = 50, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = true },
 	}
 	M.auras.player = {
 		{ spellId = 17941, name = "Shadow Trance", icon = 3, applications = 3, duration = 10, expirationTime = 30, isHelpful = true, sourceUnit = "player", isFromPlayerOrPlayerPet = true },
@@ -491,6 +511,14 @@ if SCENARIO == "forever" or SCENARIO == "elvui" then
 	check(N.assigned[fear][1].__shown, "fear from another player shown (any source)")
 	check(N.assigned[trance][1].__shown, "proc on the player shown")
 	check(not RT[corruption].state.active and not RT[corruption].slot:IsShown(), "own icon stays hidden under the Blizzard button")
+	-- Another warlock's Corruption alone on the target.
+	local ownCorruption = M.auras.target[1]
+	M.auras.target[1] = { spellId = 999001, name = "Corruption", icon = 136118, applications = 0, duration = 18, expirationTime = 100, isHelpful = false, sourceUnit = "party1", isFromPlayerOrPlayerPet = true }
+	containerFor("target"):UpdateAllAuras()
+	check(not button.__shown, "corruption of another player not shown by the container")
+	M.auras.target[1] = ownCorruption
+	containerFor("target"):UpdateAllAuras()
+	check(button.__shown, "your corruption shown again")
 
 	-- An icon whose spells mix "yours" and "anyone's" gets two slots over the same place.
 	immolate.anySource = { 348 }
@@ -498,8 +526,8 @@ if SCENARIO == "forever" or SCENARIO == "elvui" then
 	local mixed = N.assigned[immolate]
 	check(mixed and #mixed == 2, "mixed-source icon gets two container slots")
 	local mineSlot, anySlot = slotOf(mixed[1]), slotOf(mixed[2])
-	check(mineSlot.filters.isFromPlayerOrPlayerPet == true and mineSlot.filters.includeSpellIDs[707] and not mineSlot.filters.includeSpellIDs[348], "first slot: spells that count only when yours")
-	check(anySlot.filters.isFromPlayerOrPlayerPet == nil and anySlot.filters.includeSpellIDs[348] and not anySlot.filters.includeSpellIDs[707], "second slot: spells that count from anyone")
+	check(mineSlot.filter == "HARMFUL|PLAYER" and mineSlot.filters.includeSpellIDs[707] and not mineSlot.filters.includeSpellIDs[348], "first slot: spells that count only when yours")
+	check(anySlot.filter == "HARMFUL" and anySlot.filters.includeSpellIDs[348] and not anySlot.filters.includeSpellIDs[707], "second slot: spells that count from anyone")
 	check(mixed[2].__points[1] and mixed[2].__points[1][2] == RT[immolate].slot and mixed[1].__points[1][2] == RT[immolate].slot, "both slots placed over the icon")
 	containerFor("target"):UpdateAllAuras()
 	check(mixed[2].__shown and not mixed[1].__shown, "immolate from another player shown through the anyone's slot")

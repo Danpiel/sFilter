@@ -1,5 +1,11 @@
 # sFilter changelog
 
+## 10.5.2
+
+- **Only your own damage over time.** Spells set to "Mine" (every DoT, curse, sting and judgement of the presets) showed the same spell cast by another player too: another warlock's Corruption or another priest's Shadow Word: Pain lit up your icon, in and out of combat. The game's "cast by a player" flag counts every player, not just you; sFilter now goes by the caster (you, your pet or your vehicle), and in combat Blizzard's aura container checks that itself. Spells set to "Anyone" are unchanged.
+
+Only existing files changed: `/reload` after updating is enough.
+
 ## 10.5.1
 
 - The shared settings window's library is now called LibDanpielUI (it was LibForeverUI). Nothing else

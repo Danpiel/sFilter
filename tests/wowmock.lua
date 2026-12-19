@@ -8,6 +8,15 @@ local function log(name, ...)
 end
 M.log = log
 
+-- An aura filter string as the game applies it: HELPFUL or HARMFUL, and PLAYER for auras cast by
+-- you, your pet or your vehicle.
+local MY_CASTERS = { player = true, pet = true, vehicle = true }
+function M.FilterMatches(filter, aura)
+	local typeOk = (filter:find("HELPFUL") and aura.isHelpful) or (filter:find("HARMFUL") and not aura.isHelpful)
+	local playerOk = not filter:find("PLAYER") or MY_CASTERS[aura.sourceUnit]
+	return (typeOk and playerOk) and true or false
+end
+
 ------------------------------------------------------------------------
 -- Widgets
 ------------------------------------------------------------------------
@@ -299,10 +308,12 @@ local function MakeAuraContainer(w)
 			local found
 			if slot.enabled and self.__enabled and self:IsShown() then
 				for _, aura in ipairs(M.auras[self.__unit] or {}) do
-					local typeOk = (slot.filter:find("HELPFUL") and aura.isHelpful) or (slot.filter:find("HARMFUL") and not aura.isHelpful)
+					local typeOk = M.FilterMatches(slot.filter, aura)
 					local idOk = slot.filters and slot.filters.includeSpellIDs and slot.filters.includeSpellIDs[aura.spellId]
-					local mineOk = not (slot.filters and slot.filters.isFromPlayerOrPlayerPet) or aura.isFromPlayerOrPlayerPet
-					if typeOk and idOk and mineOk then found = aura break end
+					-- As in the game: true passes every player's aura, false only NPCs'.
+					local wanted = slot.filters and slot.filters.isFromPlayerOrPlayerPet
+					local playerOk = wanted == nil or aura.isFromPlayerOrPlayerPet == wanted
+					if typeOk and idOk and playerOk then found = aura break end
 				end
 			end
 			slot.button.__aura = found
@@ -487,7 +498,7 @@ function M.Install(env)
 		GetUnitAuras = function(unit, filter)
 			local out = {}
 			for _, a in ipairs(M.auras[unit] or {}) do
-				if (filter:find("HELPFUL") and a.isHelpful) or (filter:find("HARMFUL") and not a.isHelpful) then
+				if M.FilterMatches(filter, a) then
 					table.insert(out, secretize(a))
 				end
 			end
@@ -498,6 +509,16 @@ function M.Install(env)
 			if M.secret and not M.whitelist[id] then error("RequiresNonSecretAura") end
 			for _, a in ipairs(M.auras[unit] or {}) do
 				if a.spellId == id then return a end
+			end
+		end,
+		-- The first aura of that name the filter lets through; while auras are secret only
+		-- non-secret spells can be looked up.
+		GetAuraDataBySpellName = function(unit, name, filter)
+			for _, a in ipairs(M.auras[unit] or {}) do
+				if a.name == name and M.FilterMatches(filter or "HELPFUL", a) then
+					if M.secret and not M.whitelist[a.spellId] then error("RequiresNonSecretAura") end
+					return a
+				end
 			end
 		end,
 	}

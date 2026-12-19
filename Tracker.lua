@@ -292,8 +292,11 @@ end
 -- Scanning
 ------------------------------------------------------------------------
 
+-- Yours: cast by you, your pet or your vehicle. Decided by the caster alone: the aura field
+-- isFromPlayerOrPlayerPet is true for every player's cast (another warlock's Corruption too), it
+-- only tells players from NPCs.
 local function IsMine(aura)
-	return aura.isFromPlayerOrPlayerPet or MY_UNITS[aura.sourceUnit] or false
+	return MY_UNITS[aura.sourceUnit] or false
 end
 
 local function NewLookup()
@@ -378,16 +381,34 @@ local function MatchLookup(icon, rt, lookup)
 	end
 end
 
--- Only spells Blizzard flagged as non-secret can be queried while auras are restricted.
+local function Readable(aura)
+	return aura ~= nil and not ns.IsSecret(aura.expirationTime) and not ns.IsSecret(aura.icon)
+end
+
+-- Only spells Blizzard flagged as non-secret can be queried while auras are restricted. A spell
+-- that counts only when yours is looked up by name through the PLAYER filter, which the game
+-- applies itself (you, your pet, your vehicle), so another player's copy on the target neither
+-- shows nor hides yours. The lookup by ID returns the first copy of any caster: it counts for
+-- such a spell only if it names its caster and that is you.
 local function MatchWhitelisted(unit, icon, rt)
 	for _, spellID in ipairs(rt.whitelist) do
+		local any = rt.anyIds[spellID]
+		if not any and C_UnitAuras.GetAuraDataBySpellName then
+			local name = ns.GetSpellNameAndIcon(spellID)
+			if name then
+				local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, unit, name, icon.filter .. "|PLAYER")
+				if ok and Readable(aura) then
+					SetActive(rt.state, aura)
+					return
+				end
+			end
+		end
 		local ok, aura = pcall(C_UnitAuras.GetUnitAuraBySpellID, unit, spellID)
-		if ok and aura and not ns.IsSecret(aura.expirationTime) and not ns.IsSecret(aura.icon) then
+		if ok and Readable(aura) then
 			local wantsHelpful = icon.filter == "HELPFUL"
 			local typeKnown = aura.isHelpful ~= nil and not ns.IsSecret(aura.isHelpful)
 			local typeMatches = not typeKnown or (aura.isHelpful == wantsHelpful)
-			local sourceKnown = not ns.IsSecret(aura.sourceUnit) and not ns.IsSecret(aura.isFromPlayerOrPlayerPet)
-			local sourceMatches = rt.anyIds[spellID] or not sourceKnown or IsMine(aura)
+			local sourceMatches = any or (not ns.IsSecret(aura.sourceUnit) and IsMine(aura))
 			if typeMatches and sourceMatches then
 				SetActive(rt.state, aura)
 				return

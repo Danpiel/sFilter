@@ -14,6 +14,9 @@
 --
 -- A slot either accepts auras from anyone or only yours, so an icon whose spells mix both gets two
 -- slots over the same place: one for its spells that count only when yours, one for the rest.
+-- "Only yours" is the PLAYER token of the slot's filter string (you, your pet, your vehicle),
+-- which the game checks itself. Not the candidate filter isFromPlayerOrPlayerPet: that one passes
+-- every player's aura, so another warlock's Corruption would show as yours.
 
 local _, ns = ...
 
@@ -234,12 +237,10 @@ function Native:Rebuild()
 			for _, source in ipairs(SOURCES) do
 				if next(maps[source]) then
 					local candidateFilters = { includeSpellIDs = maps[source] }
-					if source == "mine" then
-						candidateFilters.isFromPlayerOrPlayerPet = true
-					end
+					local filterString = source == "mine" and (icon.filter .. "|PLAYER") or icon.filter
 					local key = "dsf" .. ((used[unit] or 0) + #buttons + 1)
 					local ok, button = pcall(function()
-						return self:EnsureSlot(self:GetContainer(unit), unit, key, icon.filter, candidateFilters)
+						return self:EnsureSlot(self:GetContainer(unit), unit, key, filterString, candidateFilters)
 					end)
 					if not (ok and button) then
 						if not ok then
