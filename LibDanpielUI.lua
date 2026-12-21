@@ -7,7 +7,9 @@
 --
 --   UI:Register(name, title, build[, opts])  build(host) runs on every visit: make the widgets
 --                                            once, update them after. opts: icon (a file under
---                                            Interface\Icons), width, height, subtitle
+--                                            Interface\Icons), subtitle, width and height (a page
+--                                            laid out for its own size; without them host fills
+--                                            the page). The window's size is the same on every page
 --   UI:Menu([name])                          opens the window (at name's page)
 --   UI:Section(parent, text)                 a section's title over a hairline
 --   UI:Switch(parent, title, get, set)       a row with a switch at its right end
@@ -23,7 +25,7 @@ local UI = _G.LibDanpielUI_1 or _G.LibForeverUI_1 or {}
 _G.LibDanpielUI_1 = UI
 _G.LibForeverUI_1 = UI
 ns.DanpielUI = UI
-local MINOR = 5
+local MINOR = 6
 if (UI.minor or 0) >= MINOR then return end
 UI.minor = MINOR
 UI.actions = UI.actions or {}
@@ -506,6 +508,10 @@ end
 ------------------------------------------------------------------------
 
 local NAV_W, HEADER_H, PAD = 200, 58, 18
+-- The room for a page, and so the window's size: fixed, whichever page is open. The addons' largest
+-- pages fit it (dOutfits 660 wide, sFilter 600 high); a larger one is scaled down into it.
+local PAGE_W, PAGE_H = 660, 600
+local WINDOW_W, WINDOW_H = NAV_W + PAD + PAGE_W + PAD, HEADER_H + 14 + PAGE_H + PAD
 local icons = {
 	ChainReactionCompanion = "inv_misc_book_09",
 	GearSetImprover = "inv_chest_chain_15",
@@ -515,12 +521,6 @@ local icons = {
 	dMouseOverCasts = "spell_nature_lightning",
 	dOutfits = "inv_chest_plate04",
 	sFilter = "spell_nature_faeriefire",
-}
--- (the page sizes the addons were laid out for; opts.width and opts.height win)
-local sizes = {
-	dDisenchant = { 460, 260 },
-	dHideTaxiLeave = { 460, 220 },
-	dLootTable = { 600, 560 },
 }
 
 function UI:Register(name, title, action, opts)
@@ -629,7 +629,7 @@ local function Window()
 	close:SetScript("OnClick", function() f:Hide() end)
 	table.insert(UISpecialFrames, f:GetName())
 	f.nav, f.hosts = {}, {}
-	f:SetSize(NAV_W + 600, 520)
+	f:SetSize(WINDOW_W, WINDOW_H)
 	return f
 end
 
@@ -656,7 +656,6 @@ function UI:Navigation()
 		b:Show()
 	end
 	for i = #names + 1, #f.nav do f.nav[i]:Hide() end
-	self.navHeight = 66 + 34 * #names + 16
 	return names[1]
 end
 
@@ -680,18 +679,19 @@ function UI:Menu(name)
 	local host = f.hosts[key]
 	if not host then
 		host = CreateFrame("Frame", nil, f)
-		host:SetPoint("TOPLEFT", NAV_W + PAD, -(HEADER_H + 14))
 		host.rows = {}
 		f.hosts[key] = host
 	end
-	local size = sizes[key] or { 660, 540 }
-	local width, height = opts.width or size[1], opts.height or size[2]
+	local width, height = opts.width or PAGE_W, opts.height or PAGE_H
+	local scale = math.min(1, PAGE_W / width, PAGE_H / height)
 	host:SetSize(width, height)
-	local total = math.max(self.navHeight or 0, height + HEADER_H + 14 + PAD)
-	f:SetSize(NAV_W + PAD + width + PAD, total)
+	Try(host, "SetScale", scale)
+	host:ClearAllPoints()
+	host:SetPoint("TOPLEFT", (NAV_W + PAD) / scale, -(HEADER_H + 14) / scale)
+	-- (the whole window smaller only where the screen has no room for it, the same on every page)
 	local screenW, screenH = Try(UIParent, "GetWidth"), Try(UIParent, "GetHeight")
 	if type(screenW) == "number" and type(screenH) == "number" and screenW > 0 and screenH > 0 then
-		f:SetScale(math.min(1, screenW / (NAV_W + width + 2 * PAD + 30), screenH / (total + 30)))
+		f:SetScale(math.min(1, screenW / (WINDOW_W + 30), screenH / (WINDOW_H + 30)))
 	end
 	if UIFrameFadeIn then UIFrameFadeIn(host, .12, .6, 1) end
 	f:Show()
