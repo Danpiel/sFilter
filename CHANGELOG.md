@@ -1,5 +1,13 @@
 # sFilter changelog
 
+## 10.6.0
+
+- **German and French.** The addon speaks both, besides English and Russian.
+- **The settings window remembers its place.** `/daddons` opens where you left it, after `/reload` and on
+  your other characters too, and has one size on every page.
+
+The `.toc` changed: restart the game after updating, `/reload` is not enough.
+
 ## 10.5.2
 
 - **Only your own damage over time.** Spells set to "Mine" (every DoT, curse, sting and judgement of the presets) showed the same spell cast by another player too: another warlock's Corruption or another priest's Shadow Word: Pain lit up your icon, in and out of combat. The game's "cast by a player" flag counts every player, not just you; sFilter now goes by the caster (you, your pet or your vehicle), and in combat Blizzard's aura container checks that itself. Spells set to "Anyone" are unchanged.

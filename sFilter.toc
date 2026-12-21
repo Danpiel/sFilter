@@ -2,11 +2,13 @@
 ## Title: |cFFFFFFFFs|r|cFFFF8C00F|r|cFFFFFFFFilter|r
 ## Notes: Shows the debuffs on your target and the buffs on you and your pet that matter for your rotation.
 ## Notes-ruRU: Показывает нужные дебаффы на цели и баффы на себе/пете для оптимального урона.
-## Author: Danpiel (based on sFilter by Nils Ruesch and ALZA)
-## Version: 10.5.2
+## Notes-deDE: Zeigt die für deine Rotation wichtigen Debuffs auf deinem Ziel und die Buffs auf dir und deinem Begleiter.
+## Notes-frFR: Affiche les debuffs sur votre cible et les buffs sur vous et votre familier qui comptent pour votre rotation.
+## Author:Danpiel (based on sFilter by Nils Ruesch and ALZA)
+## Version: 10.6.0
 ## Category: Combat
 ## IconTexture: Interface\Icons\Spell_Nature_FaerieFire
-## SavedVariables: sFilterDB, DSFilterDB
+## SavedVariables: sFilterDB, DSFilterDB, LibDanpielUIDB
 ## OptionalDeps: ElvUI, EllesmereUI
 ## X-Curse-Project-ID: 101324
 ## AddonCompartmentFunc: sFilter_OnAddonCompartmentClick

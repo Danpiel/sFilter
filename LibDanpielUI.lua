@@ -15,9 +15,14 @@
 --   UI:Switch(parent, title, get, set)       a row with a switch at its right end
 --   UI:Setting(parent[, height])             the bare row: row:Display(on[, value]), SetStripe(i)
 --   UI:Choice(parent, title, options, get, set)  cards with a preview to pick one of
+--   UI:Edit(parent, title, get, set[, width])  a row with a text box at its right end
 --   UI:Button(parent, text, width, onClick)  a flat button
 --   UI:Tabs(parent, items, onSelect)         a row of tabs (tabs:Select(key), tabs.frame)
 --   UI:Rows(host, items[, note])             a page of rows (items: title, on or value, run)
+--   UI.Text(en, ru[, de, fr])                the text for the game's language, English without one
+--
+-- The window comes back where it was left when an addon's .toc has LibDanpielUIDB among its
+-- ## SavedVariables (every addon may: the newest place counts).
 local _, ns = ...
 -- (LibForeverUI before the rename: an addon still carrying a copy of that name finds the same table, so the
 -- window stays one, and that older copy steps aside for this one)
@@ -30,9 +35,9 @@ if (UI.minor or 0) >= MINOR then return end
 UI.minor = MINOR
 UI.actions = UI.actions or {}
 
-local ru = GetLocale() == "ruRU"
-local function T(en, russian)
-	return ru and russian or en
+local LANGUAGE = ({ ruRU = 1, deDE = 2, frFR = 3 })[GetLocale()]
+local function T(en, ...)
+	return LANGUAGE and (select(LANGUAGE, ...)) or en
 end
 UI.Text = T
 
@@ -326,6 +331,50 @@ function UI:Switch(parent, title, get, set)
 	return b
 end
 
+-- A row with a text box: Enter or a click elsewhere saves what is typed, Escape takes it back.
+function UI:Edit(parent, title, get, set, width)
+	local row = CreateFrame("Frame", nil, parent)
+	row:SetHeight(34)
+	row.bg = Tex(row, "BACKGROUND")
+	row.bg:SetAllPoints()
+	Paint(row.bg, style.rowOdd)
+	local box = CreateFrame("EditBox", nil, row)
+	box:SetSize(width or 200, 24)
+	box:SetPoint("RIGHT", -14, 0)
+	UI:Box(box, style.input, style.inputBorder)
+	if not pcall(box.SetFont, box, self:FontPath(), 12, "") then
+		Try(box, "SetFontObject", "GameFontHighlight")
+	end
+	Try(box, "SetTextInsets", 8, 8, 0, 0)
+	Try(box, "SetAutoFocus", false)
+	row.box = box
+	row.label = UI:Label(row, 13)
+	row.label:SetPoint("LEFT", 14, 0)
+	row.label:SetPoint("RIGHT", box, "LEFT", -10, 0)
+	row.label:SetWordWrap(true)
+	row.label:SetText(title)
+	function row:SetStripe(i)
+		Paint(self.bg, i % 2 == 0 and style.rowEven or style.rowOdd)
+	end
+	function row:Refresh()
+		box:SetText(tostring(get() or ""))
+		Try(box, "SetCursorPosition", 0)
+	end
+	box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+	box:SetScript("OnEscapePressed", function(self)
+		row:Refresh()
+		self:ClearFocus()
+	end)
+	box:SetScript("OnEditFocusLost", function(self)
+		local text = self:GetText()
+		if text ~= tostring(get() or "") then set(text) end
+		row:Refresh()
+	end)
+	row:SetScript("OnShow", row.Refresh)
+	row:Refresh()
+	return row
+end
+
 -- A section's title: EllesmereUI's dim small caption over a hairline across the page.
 function UI:Section(parent, text)
 	local f = CreateFrame("Frame", nil, parent)
@@ -566,9 +615,36 @@ local function NavButton(parent)
 	return b
 end
 
+-- Where the player left the window: { at = time(), x, y }, its top left corner. Each addon that saves
+-- LibDanpielUIDB brings its own copy as it loads, over the one before: the latest place is kept here
+-- and handed to all of them at logout.
+local function Adopt()
+	local db = rawget(_G, "LibDanpielUIDB")
+	if type(db) == "table" and type(db.x) == "number" and type(db.y) == "number" then
+		local at = type(db.at) == "number" and db.at or 0
+		if not UI.place or at > UI.place.at then
+			UI.place = { at = at, x = db.x, y = db.y }
+		end
+	end
+end
+UI.events = UI.events or CreateFrame("Frame")
+UI.events:RegisterEvent("ADDON_LOADED")
+UI.events:RegisterEvent("PLAYER_LOGOUT")
+UI.events:SetScript("OnEvent", function(_, event)
+	if event == "ADDON_LOADED" then
+		Adopt()
+	elseif UI.place then
+		_G.LibDanpielUIDB = UI.place
+	end
+end)
+
 local function Window()
 	local f = CreateFrame("Frame", "LibDanpielUI1Menu", UIParent)
-	f:SetPoint("CENTER")
+	if UI.place then
+		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", UI.place.x, UI.place.y)
+	else
+		f:SetPoint("CENTER")
+	end
 	f:SetFrameStrata("DIALOG")
 	Try(f, "SetToplevel", true)
 	Try(f, "SetClampedToScreen", true)
@@ -581,6 +657,7 @@ local function Window()
 		local x, y = self:GetLeft(), self:GetTop()
 		self:ClearAllPoints()
 		self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+		UI.place = { at = time(), x = x, y = y }
 	end)
 	f:RegisterEvent("PLAYER_REGEN_DISABLED")
 	f:SetScript("OnEvent", f.Hide)
@@ -601,7 +678,7 @@ local function Window()
 	Paint(edge, style.divider)
 	f.brand = UI:Label(f.side, 15)
 	f.brand:SetPoint("TOPLEFT", 16, -20)
-	f.brand:SetText(T("Addon settings", "Настройки аддонов"))
+	f.brand:SetText(T("Addon settings", "Настройки аддонов", "Addon-Einstellungen", "Options des addons"))
 	f.command = UI:Label(f.side, 11, style.textDim[4])
 	f.command:SetPoint("TOPLEFT", f.brand, "BOTTOMLEFT", 0, -4)
 	f.command:SetText("/daddons")
