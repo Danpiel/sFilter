@@ -187,13 +187,11 @@ function Skin:SettingsFont()
 	return STANDARD_TEXT_FONT or FALLBACK_FONT
 end
 
--- SetFont returns false when the font file is missing; then try the client font and finally keep
--- the font object the FontString was created with, so SetText never runs on a font-less string.
+-- Through the shared library: a name typed in Russian has its letters on an English client too, and
+-- a missing font file gives the client's font. Failing that the FontString keeps the font object it
+-- was created with, so SetText never runs on a font-less string.
 function Skin:SetFont(fontString, size, outline, path)
-	if fontString:SetFont(path or self:GetFont(), size, outline) then
-		return
-	end
-	if STANDARD_TEXT_FONT and fontString:SetFont(STANDARD_TEXT_FONT, size, outline) then
+	if ns.DanpielUI:Font(fontString, size, outline, path or self:GetFont()) then
 		return
 	end
 	if not fontString:GetFont() then
@@ -340,12 +338,7 @@ function Skin:ButtonFonts(size, kind)
 	end
 	fonts = {}
 	for state, alpha in pairs(TEXT_ALPHA[kind]) do
-		local font = CreateFont("sFilterFont_" .. key .. "_" .. state)
-		if not font:SetFont(self:SettingsFont(), size, "") then
-			font:SetFont(STANDARD_TEXT_FONT or FALLBACK_FONT, size, "")
-		end
-		font:SetTextColor(1, 1, 1, alpha)
-		fonts[state] = font
+		fonts[state] = ns.DanpielUI:FontObject(size, 1, 1, 1, alpha, "", self:SettingsFont())
 	end
 	self.fonts[key] = fonts
 	return fonts
@@ -538,7 +531,7 @@ function Skin:EditBox(editBox)
 	Strip(editBox)
 	Backdrop(editBox, STYLE.input, STYLE.inputBorder)
 	Call(editBox, "SetTextInsets", 6, 6, 0, 0)
-	if editBox.SetFont and editBox:SetFont(self:SettingsFont(), 12, "") then
+	if editBox.SetFont and ns.DanpielUI:Font(editBox, 12, "", self:SettingsFont()) then
 		editBox:SetTextColor(1, 1, 1, 0.9)
 	end
 	editBox.sfFlat = true

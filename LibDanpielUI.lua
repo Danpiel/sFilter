@@ -20,6 +20,10 @@
 --   UI:Tabs(parent, items, onSelect)         a row of tabs (tabs:Select(key), tabs.frame)
 --   UI:Rows(host, items[, note])             a page of rows (items: title, on or value, run)
 --   UI.Text(en, ru[, de, fr])                the text for the game's language, English without one
+--   UI:Font(region, size[, flags, path, cyrillic])  a text's or an edit box's font with every alphabet's
+--                                            letters: names in Russian on an English client too
+--   UI:FontObject(size, r, g, b, a[, flags, path])  the same as a font object, for a button's label
+--   UI:FontLoads(path)                       whether the game has read a font file
 --
 -- The window comes back where it was left when an addon's .toc has LibDanpielUIDB among its
 -- ## SavedVariables (every addon may: the newest place counts).
@@ -30,7 +34,7 @@ local UI = _G.LibDanpielUI_1 or _G.LibForeverUI_1 or {}
 _G.LibDanpielUI_1 = UI
 _G.LibForeverUI_1 = UI
 ns.DanpielUI = UI
-local MINOR = 6
+local MINOR = 7
 if (UI.minor or 0) >= MINOR then return end
 UI.minor = MINOR
 UI.actions = UI.actions or {}
@@ -212,13 +216,170 @@ function UI:FontPath()
 	return STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 end
 
+-- A font file has the letters of some languages only: the game's western one has no Cyrillic, and a Russian name
+-- set in it is a row of boxes on an English client. The game's own texts have a file per alphabet instead (a font
+-- family) and take the one a text needs, and so do these.
+local ALPHABETS = { "roman", "russian", "korean", "simplifiedchinese", "traditionalchinese" }
+local GAME_FILES = {
+	russian = "Fonts\\FRIZQT___CYR.TTF",
+	korean = "Fonts\\2002.TTF",
+	simplifiedchinese = "Fonts\\ARKai_T.TTF",
+	traditionalchinese = "Fonts\\bLEI00D.TTF",
+}
+local OWN_ALPHABET = ({ ruRU = "russian", koKR = "korean", zhCN = "simplifiedchinese",
+	zhTW = "traditionalchinese" })[GetLocale()] or "roman"
+-- path|size|flags → the family, or false where the client has none; path → it has Cyrillic; path → it loads;
+-- path → the families made while it did not load
+UI.families = UI.families or {}
+UI.cyrillic = UI.cyrillic or {}
+UI.fontLoads = UI.fontLoads or {}
+UI.fontWaits = UI.fontWaits or {}
+
+local function GameFont()
+	return STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+end
+
+-- An alphabet's file in a family of path: path where it has the letters, else the game's.
+local function AlphabetFile(alphabet, path)
+	if alphabet == "roman" or alphabet == OWN_ALPHABET or alphabet == "russian" and UI.cyrillic[path] then
+		return path
+	end
+	return GAME_FILES[alphabet]
+end
+
+-- Whether the game has read the font file. Only a yes is kept: a file can fail at first (the game has just started,
+-- or the addon was updated while it ran) and load later. The families made without it get it then, in place. A no is
+-- asked again after a second.
+local probe
+local tried = {}
+function UI:FontLoads(path)
+	if self.fontLoads[path] then
+		return true
+	end
+	local now = GetTime and GetTime() or 0
+	if tried[path] and now >= tried[path] and now - tried[path] < 1 then
+		return false
+	end
+	tried[path] = now
+	probe = probe or UIParent:CreateFontString(nil, "ARTWORK")
+	local ok, set = pcall(probe.SetFont, probe, path, 12, "")
+	Try(probe, "Hide")
+	if not ok or set == false then
+		return false
+	end
+	self.fontLoads[path] = true
+	for _, made in ipairs(self.fontWaits[path] or {}) do
+		for _, alphabet in ipairs(ALPHABETS) do
+			local got, member = pcall(made.family.GetFontObjectForAlphabet, made.family, alphabet)
+			if got and member and AlphabetFile(alphabet, path) == path then
+				pcall(member.SetFont, member, path, made.size, made.flags)
+			end
+		end
+		pcall(made.family.SetFont, made.family, path, made.size, made.flags)
+	end
+	self.fontWaits[path] = nil
+	return true
+end
+
+-- A new family of path at size, or nil where the client has none (CreateFontFamily).
+local function NewFamily(path, size, flags)
+	if type(CreateFontFamily) ~= "function" then
+		return nil
+	end
+	local loads = UI:FontLoads(path)
+	local members = {}
+	for i, alphabet in ipairs(ALPHABETS) do
+		local file = AlphabetFile(alphabet, path)
+		if file == path and not loads then
+			file = AlphabetFile(alphabet, GameFont())
+		end
+		members[i] = { alphabet = alphabet, file = file, height = size, flags = flags }
+	end
+	local name
+	repeat
+		UI.familyCount = (UI.familyCount or 0) + 1
+		name = "LibDanpielUIFont" .. UI.familyCount
+	until not rawget(_G, name)
+	local ok, family = pcall(CreateFontFamily, name, members)
+	if not ok or not family then
+		return nil
+	end
+	if not loads then
+		UI.fontWaits[path] = UI.fontWaits[path] or {}
+		table.insert(UI.fontWaits[path], { family = family, size = size, flags = flags })
+	end
+	return family
+end
+
+-- One file for everything, where there are no families; the game's when path does not load.
+local function PlainFont(object, path, size, flags)
+	local ok, set = pcall(object.SetFont, object, path, size, flags)
+	if ok and set ~= false then
+		return true
+	end
+	ok, set = pcall(object.SetFont, object, GameFont(), size, flags)
+	return ok and set ~= false
+end
+
+-- The font of a FontString or an EditBox: path (this window's font without one) at size, its colour, sides and shadow
+-- kept. cyrillic: path is known to have the Russian letters. Set it only through here: after a SetFont of its own the
+-- string stays with that file.
+function UI:Font(region, size, flags, path, cyrillic)
+	size, flags, path = size or 12, flags or "", path or self:FontPath()
+	if cyrillic then
+		self.cyrillic[path] = true
+	end
+	local key = path .. "|" .. size .. "|" .. flags
+	local family = self.families[key]
+	if family == nil then
+		family = NewFamily(path, size, flags) or false
+		self.families[key] = family
+	end
+	if not family or not region.SetFontObject then
+		return PlainFont(region, path, size, flags)
+	end
+	if Try(region, "GetFontObject") == family then
+		return true
+	end
+	local kept = {}
+	for _, what in ipairs({ "TextColor", "JustifyH", "JustifyV", "ShadowColor", "ShadowOffset" }) do
+		if type(region["Get" .. what]) == "function" and type(region["Set" .. what]) == "function" then
+			kept[what] = { pcall(region["Get" .. what], region) }
+		end
+	end
+	region:SetFontObject(family)
+	for what, values in pairs(kept) do
+		if values[1] and values[2] ~= nil then
+			pcall(region["Set" .. what], region, unpack(values, 2))
+		end
+	end
+	return true
+end
+
+-- A font object of its own in a colour, for a button's label (a button sets its label's font object itself).
+function UI:FontObject(size, r, g, b, a, flags, path)
+	size, flags, path = size or 12, flags or "", path or self:FontPath()
+	local object = NewFamily(path, size, flags)
+	if object then
+		for _, alphabet in ipairs(ALPHABETS) do
+			local ok, member = pcall(object.GetFontObjectForAlphabet, object, alphabet)
+			if ok and member then
+				pcall(member.SetTextColor, member, r, g, b, a or 1)
+			end
+		end
+	else
+		UI.familyCount = (UI.familyCount or 0) + 1
+		object = CreateFont("LibDanpielUIFont" .. UI.familyCount)
+		PlainFont(object, path, size, flags)
+	end
+	object:SetTextColor(r, g, b, a or 1)
+	return object
+end
+
 -- A FontString in the window's font at size, white at alpha.
 function UI:Label(parent, size, alpha, template)
 	local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
-	local ok = pcall(fs.SetFont, fs, self:FontPath(), size or 13, "")
-	if not ok and STANDARD_TEXT_FONT then
-		pcall(fs.SetFont, fs, STANDARD_TEXT_FONT, size or 13, "")
-	end
+	self:Font(fs, size or 13)
 	fs:SetTextColor(1, 1, 1, alpha or style.text[4])
 	fs:SetJustifyH("LEFT")
 	return fs
@@ -342,9 +503,7 @@ function UI:Edit(parent, title, get, set, width)
 	box:SetSize(width or 200, 24)
 	box:SetPoint("RIGHT", -14, 0)
 	UI:Box(box, style.input, style.inputBorder)
-	if not pcall(box.SetFont, box, self:FontPath(), 12, "") then
-		Try(box, "SetFontObject", "GameFontHighlight")
-	end
+	self:Font(box, 12)
 	Try(box, "SetTextInsets", 8, 8, 0, 0)
 	Try(box, "SetAutoFocus", false)
 	row.box = box

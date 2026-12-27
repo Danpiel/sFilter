@@ -1,5 +1,12 @@
 # sFilter changelog
 
+## 10.6.2
+
+- **Names in Russian on an English client.** A group or icon named in Russian came out as empty boxes: the game's
+  western font file has no Cyrillic. Every text now has the letters of every alphabet.
+
+Only existing files changed: `/reload` after updating is enough.
+
 ## 10.6.1
 
 - **No more empty boxes in the settings.** The lists of icons and groups divided their parts with a dot the game's
