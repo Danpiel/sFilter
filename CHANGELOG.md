@@ -1,5 +1,12 @@
 # sFilter changelog
 
+## 10.6.1
+
+- **No more empty boxes in the settings.** The lists of icons and groups divided their parts with a dot the game's
+  Russian font does not have, and showed an empty box for it. A slash stands there now.
+
+Only existing files changed: `/reload` after updating is enough.
+
 ## 10.6.0
 
 - **German and French.** The addon speaks both, besides English and Russian.
